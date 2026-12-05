@@ -379,6 +379,14 @@ and all against Supabase. What follows is what stands between that and a publish
 5. **Your own SMTP.** Supabase's built-in mail is capped at 30 messages an hour for the whole
    project, and every sign-in sends one. That is 30 sign-ins an hour, project-wide.
 
+6a. **The commercial registration's activities do not cover the app.** Every activity on
+    CR 7055444090 (مؤسسة أويلجي) is automotive — repair, washing, parts, tyres, oils. Payment
+    gateways check the activity against what is sold, and the stores may too. Add an activity
+    covering an online platform / app (Ministry of Commerce e-services; the exact ISIC code is
+    for the accountant or the ministry, not guessed here) before approaching a gateway. Also on
+    the CR: the phone reads `0100000000`, and the website field is empty. The legal form is a
+    sole establishment (مؤسسة فردية), which Apple may only accept as an individual enrollment.
+
 ### Needed for review, not for the code to work
 
 6. ~~**A demo account for Apple.**~~ **Built** — the `review-sign-in` Edge Function lets one

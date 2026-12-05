@@ -122,6 +122,14 @@ for (const arabic of [false, true]) {
         body.includes('muh.business@gmail.com')
         && !/must be before Saloni is submitted|Still to be supplied|ما زال مطلوباً|يجب تحديده قبل/.test(body),
         body.slice(0, 600).replace(/\n/g, ' '));
+  // The National Address (SPL proof issued 1/12/2026, valid to 30/5/2027): a
+  // city and a postal address, which both stores and the PDPL expect and which
+  // the policy lacked until the owner supplied it.
+  check(`${L}: and the operator's National Address, city and postal code`,
+        (arabic ? /جدة/.test(body) && /عبدالباقي اليمني/.test(body)
+                : /Jeddah/.test(body) && /Abdulbaqi Al Yemeni Street/.test(body))
+        && body.includes('22431') && body.includes('JJZA5575'),
+        body.slice(0, 600).replace(/\n/g, ' '));
   check(`${L}: it says where the data is held`,
         arabic ? /فرانكفورت/.test(body) : /Frankfurt, Germany/.test(body),
         body.slice(0, 600).replace(/\n/g, ' '));
