@@ -7,7 +7,8 @@
 #   ./scripts/run-browser-tests.sh 2 4      # the 2nd quarter (CI runs 1..4 at once)
 #
 # Two builds, because two files test features that are off in the ordinary one:
-# 25-review-sign-in.mjs needs VITE_REVIEW_EMAIL set. (05-push.mjs needs a VAPID
+# 25-review-sign-in.mjs needs the review account set to review@example.test
+# (VITE_REVIEW_EMAIL_SHA256 is that address's fingerprint). (05-push.mjs needs a VAPID
 # key, which the committed .env already has.) Each build is served by
 # `vite preview` on its own port, and both are stopped on exit.
 #
@@ -49,7 +50,7 @@ serve() {
 echo "Building…"
 npx vite build --outDir "$tmp/app" --emptyOutDir > "$tmp/build.log" 2>&1 \
   || { cat "$tmp/build.log"; exit 1; }
-VITE_REVIEW_EMAIL=review@example.test \
+VITE_REVIEW_EMAIL_SHA256=d4b1d1080805a1c19d1e7fe972000ad50639e36fa116dc727788060036d2350c \
   npx vite build --outDir "$tmp/review" --emptyOutDir > "$tmp/build-review.log" 2>&1 \
   || { cat "$tmp/build-review.log"; exit 1; }
 

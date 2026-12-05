@@ -33,13 +33,28 @@ export const defaultChannel: AuthChannel = isPhoneOtpEnabled ? 'phone' : 'email'
  * function's header for what stops it being a back door). Empty switches it
  * off: every address then signs in the ordinary way.
  *
- * Not a secret — the address opens nothing without the code, which lives only
- * in the function's own secrets.
+ * Held as a SHA-256 fingerprint, never as the address. Everything in .env is
+ * public — committed to the repository and inlined into the site — and the
+ * address is a real person's inbox. The fingerprint opens nothing (the code
+ * lives only in the function's secrets) and cannot be turned back into the
+ * address; the app fingerprints what is typed and compares.
+ * scripts/review-email-fingerprint.mjs makes one.
  */
-const reviewEmail = (import.meta.env.VITE_REVIEW_EMAIL ?? '').trim().toLowerCase();
+const reviewEmailHash = (import.meta.env.VITE_REVIEW_EMAIL_SHA256 ?? '').trim().toLowerCase();
 
-function isReviewAccount(channel: AuthChannel, identifier: string): boolean {
-  return channel === 'email' && reviewEmail !== '' && identifier.trim().toLowerCase() === reviewEmail;
+/** The fingerprint an address is compared by: SHA-256 of it, trimmed and lower-cased, in hex. */
+async function fingerprint(email: string): Promise<string> {
+  const bytes = new TextEncoder().encode(email.trim().toLowerCase());
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function isReviewAccount(channel: AuthChannel, identifier: string): Promise<boolean> {
+  if (channel !== 'email' || !/^[0-9a-f]{64}$/.test(reviewEmailHash)) return false;
+  // crypto.subtle exists only on https (and localhost). Anywhere else this is
+  // simply not the review account, rather than a sign-in that throws for all.
+  if (typeof crypto === 'undefined' || !crypto.subtle) return false;
+  return (await fingerprint(identifier)) === reviewEmailHash;
 }
 
 /** What the review-sign-in function answers, in the app's own failure codes. */
@@ -181,7 +196,7 @@ export async function sendPasscode(
 ): Promise<AuthFailure | null> {
   if (!supabase) return { code: 'notConfigured' };
   // Nothing to send: the reviewers were given their code.
-  if (isReviewAccount(channel, identifier)) return null;
+  if (await isReviewAccount(channel, identifier)) return null;
   try {
     const { error } =
       channel === 'phone'
@@ -206,7 +221,7 @@ export async function verifyPasscode(
 ): Promise<AuthFailure | null> {
   if (!supabase) return { code: 'notConfigured' };
   try {
-    if (isReviewAccount(channel, identifier)) return await verifyReviewCode(identifier, code);
+    if (await isReviewAccount(channel, identifier)) return await verifyReviewCode(identifier, code);
     const { error } = await supabase.auth.verifyOtp(
       channel === 'phone'
         ? { phone: identifier, token: code, type: 'sms' }

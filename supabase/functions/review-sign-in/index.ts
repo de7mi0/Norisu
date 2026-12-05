@@ -27,9 +27,10 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or SALONI_SERVICE_KEY) — as the
 //                  notification worker; see its header
 //
-// The app needs the same address in VITE_REVIEW_EMAIL (.env), so it knows not
-// to send that account a code. That address is not a secret worth keeping —
-// without REVIEW_CODE it opens nothing — but the code is.
+// The app needs to recognise the same address, so it knows not to send that
+// account a code: .env holds its fingerprint as VITE_REVIEW_EMAIL_SHA256
+// (scripts/review-email-fingerprint.mjs), never the address — .env is public
+// and the address is a real inbox. The code is the secret that matters.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { decide, readConfig } from './review.ts';
 

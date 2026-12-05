@@ -407,12 +407,13 @@ Auth.tsx  ──dispatch──>  appReducer (authForm: the two steps)
   again on write.
 - **App-store reviewers sign in with a fixed code, to one account only.** A reviewer cannot
   read the e-mail a passcode goes to, and adding passwords would break the promise above. So
-  for the address in `VITE_REVIEW_EMAIL` the app sends no code and hands the typed one to the
+  for the review address the app sends no code and hands the typed one to the
   `review-sign-in` Edge Function, which checks it against `REVIEW_CODE` (a function secret,
   never in the repo) and returns an ordinary session. It refuses an administrator account,
   creates no account, answers a wrong e-mail and a wrong code identically, and locks for an
-  hour after five wrong codes from anybody (0031, assertion 149). Empty `VITE_REVIEW_EMAIL`
-  or a missing secret switches it off. `scripts/test-review-sign-in.mjs` and browser check 25.
+  hour after five wrong codes from anybody (0031, assertion 149). The app knows the address
+  only as a SHA-256 fingerprint, `VITE_REVIEW_EMAIL_SHA256` — `.env` is public and the address
+  is a real person's inbox. Empty, or a missing secret, switches it off. `scripts/test-review-sign-in.mjs` and browser check 25.
   **Not run against real Supabase**: the function's network half — `generateLink`, the
   profile read, `verifyOtp` — has only been reasoned about, so the first real test is the
   owner signing in with it before any submission.

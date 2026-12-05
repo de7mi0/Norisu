@@ -1,9 +1,10 @@
 // The app-store reviewers' sign-in, from the sign-in sheet.
 //
-//   VITE_REVIEW_EMAIL=review@example.test npx vite build --outDir /some/dir
+//   VITE_REVIEW_EMAIL_SHA256=d4b1d1080805a1c19d1e7fe972000ad50639e36fa116dc727788060036d2350c \
+//     npx vite build --outDir /some/dir     # that is review@example.test
 //   BASE=http://localhost:<port>/ node scripts/browser-tests/25-review-sign-in.mjs
 //
-// Needs a build made with VITE_REVIEW_EMAIL set — like 05-push.mjs needs a
+// Needs a build whose review account is review@example.test — like 05-push.mjs needs a
 // VAPID key — because the feature is off without it. Reviewers cannot read the
 // e-mail a code goes to, so for that one address the app sends nothing and
 // checks the typed code with the review-sign-in Edge Function, which answers

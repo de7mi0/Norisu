@@ -812,10 +812,12 @@ not exist at all.
 6. **Set its two secrets.** Edge Functions → **Secrets** → add:
    - `REVIEW_EMAIL` — the address from step 1
    - `REVIEW_CODE` — six digits you make up. Not 123456, not your birthday.
-7. **Tell the app the address.** In `.env`, set `VITE_REVIEW_EMAIL=` to the same
-   address and merge (or ask the developer to). The address is not a secret —
-   it opens nothing without the code. The code is: it lives only in step 6 and
-   in the store's review notes, never in the repository.
+7. **Tell the app the address — as a fingerprint.** `.env` is public (it is in
+   the repository and inside the website), so the address itself never goes
+   there. Run `node scripts/review-email-fingerprint.mjs <the address>`, put the
+   64 characters it prints in `.env` as `VITE_REVIEW_EMAIL_SHA256=`, and merge —
+   or ask the developer to. The code is the real secret: it lives only in step 6
+   and in the store's review notes, never in the repository.
 8. **Try it yourself:** sign out, Profile → Sign in, the review address, Send
    code (no e-mail arrives — that is right), then your six digits.
 
