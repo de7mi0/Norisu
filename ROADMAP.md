@@ -384,8 +384,8 @@ and all against Supabase. What follows is what stands between that and a publish
 6. ~~**A demo account for Apple.**~~ **Built** — the `review-sign-in` Edge Function lets one
    account sign in with a fixed code, because a reviewer cannot read the e-mail a passcode
    goes to. `supabase/README.md` "Signing in app-store reviewers" has the setup, the demo
-   salon to give it, and the text for the review notes. **Untested against real Supabase**
-   until the owner tries it.
+   salon to give it, and the text for the review notes. **Confirmed working against real
+   Supabase by the owner.**
 7. **Privacy labels and the data-safety form.** Apple's and Google's questionnaires must match
    what is actually collected. The privacy page written for `?legal` is the source material —
    it was drafted from the schema, so the answers are already enumerated.

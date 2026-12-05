@@ -414,9 +414,10 @@ Auth.tsx  ──dispatch──>  appReducer (authForm: the two steps)
   hour after five wrong codes from anybody (0031, assertion 149). The app knows the address
   only as a SHA-256 fingerprint, `VITE_REVIEW_EMAIL_SHA256` — `.env` is public and the address
   is a real person's inbox. Empty, or a missing secret, switches it off. `scripts/test-review-sign-in.mjs` and browser check 25.
-  **Not run against real Supabase**: the function's network half — `generateLink`, the
-  profile read, `verifyOtp` — has only been reasoned about, so the first real test is the
-  owner signing in with it before any submission.
+  **Confirmed against real Supabase by the owner** (December 2026): the review address sends
+  no e-mail, the right code signs in, a wrong one is refused. One trip-hazard from that test:
+  a browser still holding the previous build treats the review address as ordinary — it is
+  e-mailed a code and the fixed one reads as "expired". A hard refresh fixes it.
 - **`profiles.locale`** is the one genuinely per-account behaviour today: the account's language
   wins on sign-in, and a later change is written back. Its reconciliation is a **single effect in
   `AppContext.tsx` guarded by a ref**. Split into two effects it races itself and overwrites the
@@ -1256,8 +1257,8 @@ the code before them.
   any new one — it takes a minute and it is the difference between a test and a decoration.
 - **They run by themselves now** (`.github/workflows/tests.yml`) on every pull request and
   before every deploy: `deploy.yml` waits for them, so a merge that fails a check does not
-  reach the site. **Not yet seen running on GitHub** at the time of writing — the first
-  pull request is the test of the workflow itself.
+  reach the site. **Seen working on GitHub**: the first pull request ran all three jobs
+  green and the deploy behind it went out only after them.
 - **The two suites prove different halves.** The browser checks stub Supabase, so they can say
   nothing about whether a grant or policy would really allow something; the database assertions are
   the evidence for that. Neither substitutes for the other.
