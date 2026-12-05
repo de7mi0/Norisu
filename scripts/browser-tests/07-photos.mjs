@@ -452,8 +452,15 @@ for (const arabic of [false, true]) {
   await page.waitForTimeout(900);
   body = await page.locator('body').innerText();
 
+  // The tile itself — the patterned header — not its old caption: "SALON
+  // GALLERY" was a designer's note shown to customers, and is gone.
+  const tile = await page.evaluate(() => [...document.querySelectorAll('.scr *')].some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top < 120 && r.height > 200 && r.width > 300
+      && /gradient/.test(getComputedStyle(el).backgroundImage);
+  }));
   check(`${L}: a salon with no photographs still shows the designed placeholder`,
-        body.includes('SALON GALLERY'), body.slice(0, 160).replace(/\n/g, ' '));
+        tile && !body.includes('SALON GALLERY'), body.slice(0, 160).replace(/\n/g, ' '));
   check(`${L}: and no image of somebody else's salon leaks onto its page`,
         (await photoImages(page).count()) === 0, String(await photoImages(page).count()));
   await page.close();

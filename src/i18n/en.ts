@@ -502,7 +502,7 @@ export const en = {
   legalOperatorTitle:
     'Who runs Saloni',
   legalOperatorBody:
-    'Saloni is operated by [[Oilgy Establishment]], commercial registration [[7055444090]], Prince Fawaz South Project, Saudi Arabia. For anything about this page, your data or your account, write to [[muh.business@gmail.com]].',
+    'Saloni is operated by [[Oilgy Establishment]], commercial registration [[7055444090]], National Address: building [[5575]], Abdulbaqi Al Yemeni Street, Al Amir Fawaz Al Janouby District, Jeddah [[22431]], Saudi Arabia (short address [[JJZA5575]]). For anything about this page, your data or your account, write to [[muh.business@gmail.com]].',
   legalUpdated: 'Last updated 1 November 2026',
   legalTabCookies: 'Cookies',
   legalTabDelete: 'Delete account',
@@ -521,7 +521,7 @@ export const en = {
   legalPrivNeverB:
     'These absences are worth stating, because an app of this kind is usually assumed to have them.',
   legalPrivNeverL:
-    'No card details, ever. Nothing is paid through Saloni today: choosing a payment method records which one you would use and nothing more, and no card number is asked for on any screen.\nNo location. The app never asks where you are, which is why a salon card shows no distance to it.\nNo contacts, no calendar, no photo library. A salon owner picks photographs of their own salon; nothing else on the phone is read.\nNo advertising, no tracking, no analytics. Nothing on any screen is there to measure you.',
+    'No card details, ever. Nothing is paid through Saloni today: choosing a payment method records which one you would use and nothing more, and no card number is asked for on any screen.\nNo customer location. The app never asks where a customer is, which is why a salon card shows no distance to it. The one exception is a salon owner registering their salon, who may tap “Use my current location” once while standing in it: the phone’s position becomes the salon’s pin on the map, which customers see as its address, and nothing else is kept.\nNo contacts, no calendar, no photo library. A salon owner picks photographs of their own salon; nothing else on the phone is read.\nNo advertising, no tracking, no analytics. Nothing on any screen is there to measure you.',
 
   legalPrivSalonH: 'What the salon sees about you',
   legalPrivSalonB:

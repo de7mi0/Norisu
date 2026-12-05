@@ -379,20 +379,34 @@ and all against Supabase. What follows is what stands between that and a publish
 5. **Your own SMTP.** Supabase's built-in mail is capped at 30 messages an hour for the whole
    project, and every sign-in sends one. That is 30 sign-ins an hour, project-wide.
 
+6a. **The commercial registration's activities do not cover the app.** Every activity on
+    CR 7055444090 (مؤسسة أويلجي) is automotive — repair, washing, parts, tyres, oils. Payment
+    gateways check the activity against what is sold, and the stores may too. Add an activity
+    covering an online platform / app (Ministry of Commerce e-services; the exact ISIC code is
+    for the accountant or the ministry, not guessed here) before approaching a gateway. Also on
+    the CR: the phone reads `0100000000`, and the website field is empty. The legal form is a
+    sole establishment (مؤسسة فردية), which Apple may only accept as an individual enrollment.
+
 ### Needed for review, not for the code to work
 
 6. ~~**A demo account for Apple.**~~ **Built** — the `review-sign-in` Edge Function lets one
    account sign in with a fixed code, because a reviewer cannot read the e-mail a passcode
    goes to. `supabase/README.md` "Signing in app-store reviewers" has the setup, the demo
-   salon to give it, and the text for the review notes. **Untested against real Supabase**
-   until the owner tries it.
+   salon to give it, and the text for the review notes. **Confirmed working against real
+   Supabase by the owner.**
 7. **Privacy labels and the data-safety form.** Apple's and Google's questionnaires must match
    what is actually collected. The privacy page written for `?legal` is the source material —
    it was drafted from the schema, so the answers are already enumerated.
 8. **Minimum functionality (Apple 4.2).** A wrapped web app gets scrutiny. Native push, deep
    links, and the camera path for salon photographs are what make the case that this is an app
    rather than a bookmark. Worth doing deliberately rather than hoping.
-9. **Bilingual store listings and screenshots**, both languages, both stores.
+9. ~~**Bilingual store listings and screenshots**~~ **Drafted** in `docs/store-listing/`:
+   text for both stores in both languages (lengths checked by a script), the privacy-form
+   answers worked out from the schema, and 28 screenshots from the real app. Making them
+   found five things wrong with the app itself, all fixed: a fake "9:41" clock on Explore,
+   two English designer captions ("SALON INTERIOR", "SALON GALLERY") shown in Arabic too,
+   a placeholder dot for the Services tab icon, a service line whose Arabic order scrambled,
+   and a privacy policy that said the app never reads location when salon registration does.
 
 ### Will bite shortly after launch
 

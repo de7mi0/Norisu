@@ -96,6 +96,11 @@ for (const arabic of [false, true]) {
   await toSalon(page, arabic);
   let body = await text(page);
   check(`${L}: Explore no longer says "Near you"`, !/Near you|قريب منك/.test(body), body.slice(0, 300));
+  // A clock frozen at 9:41 from the design mock-up, drawn under the phone's own.
+  check(`${L}: Explore draws no fake clock`, !/\b9:41\b/.test(body), body.slice(0, 120));
+  // The mock-up's caption on a salon with no photograph — English even in Arabic.
+  check(`${L}: and no designer's caption on the featured salon`, !/SALON INTERIOR/.test(body),
+        body.slice(0, 200));
   await page.getByText(arabic ? 'وردة وعود' : 'Rose & Oud').first().click();
   await page.waitForTimeout(700);
   body = await text(page);
@@ -103,6 +108,8 @@ for (const arabic of [false, true]) {
         (arabic ? /مفتوح الآن/.test(body) : /Open now/.test(body)) && body.includes('23:59'), body.slice(0, 500));
   check(`${L}: the invented "11:00 PM" and "Private rooms" are gone`,
         !/11:00 PM|11:00 مساءً|Private rooms|غرف خاصة/.test(body), body.slice(0, 500));
+  check(`${L}: and no designer's caption where the photographs would be`,
+        !/SALON GALLERY/.test(body), body.slice(0, 200));
   await page.close();
 
   // A salon that gave no hours is not called open.

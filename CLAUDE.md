@@ -95,6 +95,8 @@ scripts/
   browser-tests/              814 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
+  store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
+  check-store-text.mjs        every store-listing field within its character limit
   test-notification-text.mjs  the words a push carries, in both languages
   test-hours.mjs              "Open now" from a salon's own hours, in Riyadh time
 src/
@@ -160,6 +162,8 @@ src/
 capacitor.config.ts           app id, name, and the folder the native build loads
 android/                      the generated Android Studio project (committed)
 docs/android-app.md           installing Android Studio and running it on a phone
+docs/store-listing/           listing text (EN/AR, both stores), privacy-form answers,
+                              reviewer notes, and 28 screenshots — see its README
 supabase/
   migrations/0001_schema.sql              14 tables, constraints, rating view
   migrations/0002_row_level_security.sql  30 policies + grants
@@ -414,9 +418,10 @@ Auth.tsx  ──dispatch──>  appReducer (authForm: the two steps)
   hour after five wrong codes from anybody (0031, assertion 149). The app knows the address
   only as a SHA-256 fingerprint, `VITE_REVIEW_EMAIL_SHA256` — `.env` is public and the address
   is a real person's inbox. Empty, or a missing secret, switches it off. `scripts/test-review-sign-in.mjs` and browser check 25.
-  **Not run against real Supabase**: the function's network half — `generateLink`, the
-  profile read, `verifyOtp` — has only been reasoned about, so the first real test is the
-  owner signing in with it before any submission.
+  **Confirmed against real Supabase by the owner** (December 2026): the review address sends
+  no e-mail, the right code signs in, a wrong one is refused. One trip-hazard from that test:
+  a browser still holding the previous build treats the review address as ordinary — it is
+  e-mailed a code and the fixed one reads as "expired". A hard refresh fixes it.
 - **`profiles.locale`** is the one genuinely per-account behaviour today: the account's language
   wins on sign-in, and a later change is written back. Its reconciliation is a **single effect in
   `AppContext.tsx` guarded by a ref**. Split into two effects it races itself and overwrites the
@@ -786,7 +791,7 @@ failure means the key is already public and must be replaced in Supabase, not ju
 | **Closing a salon** | **Real.** Under Business details, a sheet that says what stops, what survives and that it releases the account, then asks the owner to type the word. It is what makes account deletion reachable for an owner. **Handing a salon to somebody else is still not built.** |
 | **Deleting your account** | **Real, and required by both stores.** A row under sign-out on the Profile screen, then a sheet that says what goes and what stays and asks the person to type the word. It removes the account, the sign-in identity, the queue position, queued messages, devices and reviews; past bookings stay on the salon's calendar with the reference where the name was. Refused while the account owns a salon. |
 | **Customer's name** | **Real.** Written to `profiles.full_name` from the profile screen or the prompt after booking. Optional — the salon sees the reference otherwise. |
-| **Privacy policy, terms, cookies, deletion** | **Written, with the company filled in** — Oilgy Establishment, CR 7055444090, muh.business@gmail.com, data in Frankfurt (eu-central-1). Four tabs at `?legal`, `?legal=terms`, `?legal=cookies` and `?legal=delete` (the last is Google Play's deletion URL). Age 18+, no fees to customers, photo rights for salons. **No cookie banner, deliberately**: no cookies, analytics or ads exist, and the cookies tab says so. Consent is stated on the sign-in sheet and ticked (unticked by default) on salon registration. **Still not read by a lawyer**, and the address lacks a city and National Address. |
+| **Privacy policy, terms, cookies, deletion** | **Written, with the company filled in** — Oilgy Establishment, CR 7055444090, muh.business@gmail.com, data in Frankfurt (eu-central-1). Four tabs at `?legal`, `?legal=terms`, `?legal=cookies` and `?legal=delete` (the last is Google Play's deletion URL). Age 18+, no fees to customers, photo rights for salons. **No cookie banner, deliberately**: no cookies, analytics or ads exist, and the cookies tab says so. Consent is stated on the sign-in sheet and ticked (unticked by default) on salon registration. Its address is now the operator's **National Address** in Jeddah (SPL proof valid to May 2027), checked in both languages by `10-legal.mjs`. **Still not read by a lawyer.** |
 | **Saloni's commission** | **Real, as a record.** A rate per salon and a snapshot per booking (0018); the vendor More hub opens a screen showing what is owed this month and last, from `commission_statement()`. **Nothing is collected** — this is what an invoice will say, not a payment. It replaced a "Payouts · SAR 18,240" row that was invented. |
 | Payment | **Not taken through the app, and now said so.** Checkout reads "Confirm booking" and "You pay the salon at your visit… Saloni adds no fees"; the method chosen (cash, mada, card, Apple Pay, STC Pay) records an intention. It used to say "Confirm & pay" and list saved cards ("mada •••• 4921"), an STC Pay balance and Tabby/Tamara instalments, none of which existed. **No card details are ever requested or collected.** |
 | **Messages** | **Real** (0025). A customer writes to a salon from its page, or to Saloni's team through the assistant; the owner answers from **More → Messages**, an administrator from **Support** in the back office. One thread per customer per salon, read back every few seconds while open — **there is no realtime channel**, so a reply takes up to six seconds to appear. Unread replies show on the assistant button, on Profile → Messages and in the portal. **Push alerts for messages are built and switched off** (`notification_settings.message_push`) until the worker is redeployed — see `supabase/README.md`. |
@@ -1256,8 +1261,8 @@ the code before them.
   any new one — it takes a minute and it is the difference between a test and a decoration.
 - **They run by themselves now** (`.github/workflows/tests.yml`) on every pull request and
   before every deploy: `deploy.yml` waits for them, so a merge that fails a check does not
-  reach the site. **Not yet seen running on GitHub** at the time of writing — the first
-  pull request is the test of the workflow itself.
+  reach the site. **Seen working on GitHub**: the first pull request ran all three jobs
+  green and the deploy behind it went out only after them.
 - **The two suites prove different halves.** The browser checks stub Supabase, so they can say
   nothing about whether a grant or policy would really allow something; the database assertions are
   the evidence for that. Neither substitutes for the other.

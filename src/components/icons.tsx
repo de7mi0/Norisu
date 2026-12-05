@@ -90,6 +90,17 @@ export function CalendarIcon({ size = 20 }: IconProps) {
   );
 }
 
+/** Services, on the salon owner's tab bar — where a plain dot from the mock-up stood. */
+export function ScissorsIcon({ size = 20 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...base} strokeWidth={1.9} aria-hidden="true">
+      <circle cx="6" cy="6.5" r="2.8" />
+      <circle cx="6" cy="17.5" r="2.8" />
+      <path d="M8.4 8 20 18.5M8.4 16 20 5.5" />
+    </svg>
+  );
+}
+
 export function MenuIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} {...base} strokeWidth={2} aria-hidden="true">

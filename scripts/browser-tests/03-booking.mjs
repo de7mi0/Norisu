@@ -99,6 +99,12 @@ for (const arabic of [false, true]) {
   await page.waitForTimeout(900);
   await page.getByText('Maison Noir').first().click();
   await page.waitForTimeout(600);
+  // Each service's line mixes both languages ("Signature Haircut · 45 دقيقة");
+  // unisolated, the duration's number and unit were split apart in Arabic.
+  const isolated = await page.evaluate(() => [...document.querySelectorAll('span')]
+    .filter((el) => /·/.test(el.textContent || '') && el.querySelectorAll(':scope > bdi').length === 2)
+    .length);
+  check(`${L}: each service's two-language line keeps its halves apart`, isolated > 0, String(isolated));
   await page.locator('.scr button').filter({ hasText: /Signature Haircut|قص شعر/ }).first().click();
   await page.waitForTimeout(250);
   await page.getByRole('button', { name: /Continue|متابعة/i }).last().click();
