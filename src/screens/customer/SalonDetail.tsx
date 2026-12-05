@@ -114,22 +114,9 @@ export function SalonDetail() {
                 />
               ))}
             </div>
-          ) : (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#b7ad97',
-                font: `500 10px ${font.mono}`,
-                letterSpacing: '.12em',
-              }}
-            >
-              SALON GALLERY
-            </div>
-          )}
+          ) : null /* No photographs: the tile behind is the design. It used to carry
+                     the mock-up's caption "SALON GALLERY" — English in both languages,
+                     and a note to a designer rather than anything for a customer. */}
           <div
             style={{
               position: 'absolute',
@@ -422,7 +409,10 @@ export function SalonDetail() {
                       margin: '2px 0 4px',
                     }}
                   >
-                    {isArabic ? service.name : service.ar} · {localizeUnits(service.dur, state.lang)}
+                    {/* Each half isolated: the other language's name is in the other
+                        direction, and unisolated it pulled the duration's number away
+                        from its unit — "45 · Signature Haircut دقيقة" in Arabic. */}
+                    <bdi>{isArabic ? service.name : service.ar}</bdi> · <bdi>{localizeUnits(service.dur, state.lang)}</bdi>
                   </span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                     <span style={{ font: `700 13px ${font.sans}`, color: color.ink }}>

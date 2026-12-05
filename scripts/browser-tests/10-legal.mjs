@@ -130,6 +130,12 @@ for (const arabic of [false, true]) {
                 : /Jeddah/.test(body) && /Abdulbaqi Al Yemeni Street/.test(body))
         && body.includes('22431') && body.includes('JJZA5575'),
         body.slice(0, 600).replace(/\n/g, ' '));
+  // Salon registration reads the phone's location when the owner asks it to
+  // ("Use my current location"). The policy said the app never asks where you
+  // are, which the store forms — and the app — contradicted.
+  check(`${L}: it admits the one place the phone's location is read`,
+        arabic ? /استخدم موقعي الحالي/.test(body) : /Use my current location/.test(body),
+        body.slice(0, 300).replace(/\n/g, ' '));
   check(`${L}: it says where the data is held`,
         arabic ? /فرانكفورت/.test(body) : /Frankfurt, Germany/.test(body),
         body.slice(0, 600).replace(/\n/g, ' '));

@@ -43,31 +43,13 @@ export function Home() {
 
   return (
     <Screen bottomInset={88}>
+      {/* A "9:41" clock and a battery outline from the design mock-up used to sit
+          here — a fixed time drawn under the phone's own real one, on every
+          phone and in the Android app. Gone; the top padding it took is kept so
+          the header does not touch the edge. */}
       <div
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '16px 24px 0',
-          font: `600 13px ${font.sans}`,
-        }}
-      >
-        <span>9:41</span>
-        <span
-          aria-hidden="true"
-          style={{
-            width: 17,
-            height: 10,
-            border: `1.4px solid ${color.ink}`,
-            borderRadius: 2,
-            opacity: 0.85,
-          }}
-        />
-      </div>
-
-      <div
-        style={{
-          padding: '14px 24px 0',
+          padding: '30px 24px 0',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
@@ -242,22 +224,10 @@ export function Home() {
               tile="transparent"
               style={{ position: 'absolute', inset: 0 }}
             />
-          ) : (
-            <span
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#b7ad97',
-                font: `500 10px ${font.mono}`,
-                letterSpacing: '.12em',
-              }}
-            >
-              SALON INTERIOR
-            </span>
-          )}
+          ) : null /* The tile behind is the design for a salon with no photograph.
+                     It used to carry the mock-up's caption, "SALON INTERIOR" —
+                     English in both languages, and a note to a designer rather
+                     than anything a customer should read. */}
           <span
             style={{
               position: 'absolute',

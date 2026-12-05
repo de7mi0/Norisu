@@ -95,6 +95,8 @@ scripts/
   browser-tests/              814 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
+  store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
+  check-store-text.mjs        every store-listing field within its character limit
   test-notification-text.mjs  the words a push carries, in both languages
   test-hours.mjs              "Open now" from a salon's own hours, in Riyadh time
 src/
@@ -160,6 +162,8 @@ src/
 capacitor.config.ts           app id, name, and the folder the native build loads
 android/                      the generated Android Studio project (committed)
 docs/android-app.md           installing Android Studio and running it on a phone
+docs/store-listing/           listing text (EN/AR, both stores), privacy-form answers,
+                              reviewer notes, and 28 screenshots — see its README
 supabase/
   migrations/0001_schema.sql              14 tables, constraints, rating view
   migrations/0002_row_level_security.sql  30 policies + grants

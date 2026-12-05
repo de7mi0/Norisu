@@ -400,7 +400,13 @@ and all against Supabase. What follows is what stands between that and a publish
 8. **Minimum functionality (Apple 4.2).** A wrapped web app gets scrutiny. Native push, deep
    links, and the camera path for salon photographs are what make the case that this is an app
    rather than a bookmark. Worth doing deliberately rather than hoping.
-9. **Bilingual store listings and screenshots**, both languages, both stores.
+9. ~~**Bilingual store listings and screenshots**~~ **Drafted** in `docs/store-listing/`:
+   text for both stores in both languages (lengths checked by a script), the privacy-form
+   answers worked out from the schema, and 28 screenshots from the real app. Making them
+   found five things wrong with the app itself, all fixed: a fake "9:41" clock on Explore,
+   two English designer captions ("SALON INTERIOR", "SALON GALLERY") shown in Arabic too,
+   a placeholder dot for the Services tab icon, a service line whose Arabic order scrambled,
+   and a privacy policy that said the app never reads location when salon registration does.
 
 ### Will bite shortly after launch
 

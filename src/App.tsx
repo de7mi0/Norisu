@@ -5,6 +5,7 @@ import { Toast } from './components/Toast';
 import {
   CalendarCheckIcon,
   CalendarIcon,
+  ScissorsIcon,
   MenuIcon,
   SearchIcon,
   StorefrontIcon,
@@ -157,19 +158,7 @@ function Navigation() {
       {
         key: 'v_services',
         label: t.servicesTab,
-        icon: (
-          <span
-            aria-hidden="true"
-            style={{
-              width: 20,
-              height: 20,
-              borderRadius: '50%',
-              display: 'block',
-              background: state.screen === 'v_services' ? color.gold : 'transparent',
-              border: state.screen === 'v_services' ? 'none' : `1.6px solid ${color.mutedFaint}`,
-            }}
-          />
-        ),
+        icon: <ScissorsIcon />,
         onSelect: () => dispatch({ type: 'go', screen: 'v_services' }),
       },
       {
