@@ -1,15 +1,15 @@
 // Saloni — the notification worker, as one file.
 //
 // GENERATED FILE. Do not edit directly: it is built from index.ts and
-// message.ts by scripts/build-function-bundle.sh. Edit those and regenerate.
+// message.ts fcm.ts by scripts/build-function-bundle.sh. Edit those and regenerate.
 //
 // This exists for one reason: the Supabase dashboard's function editor is the
 // only way to deploy without installing the CLI, and one file is much less to
 // get wrong than recreating a directory. Paste the whole thing in and deploy.
 //
 // If you use the CLI instead, deploy the directory rather than this file —
-// index.ts and message.ts are the originals, and message.ts is what
-// scripts/test-notification-text.mjs actually tests.
+// index.ts and message.ts fcm.ts are the originals, and the local modules are
+// what scripts/test-notification-text.mjs and scripts/test-fcm.mjs actually test.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
@@ -261,6 +261,158 @@ export function composeMessage(payload: OfferPayload, locale: Locale): PushMessa
   };
 }
 
+/**
+ * Native push — the Android and iPhone apps — through Firebase Cloud Messaging.
+ *
+ * Both native apps register an FCM token (src/lib/nativePush.ts), so one sender
+ * covers both: Firebase hands iPhone messages on to Apple with the APNs key the
+ * owner uploaded to the Firebase project. The browser keeps web-push.
+ *
+ * What lives here is everything that can be decided without a network: reading
+ * the service account, signing the token Google exchanges for an access token,
+ * shaping the message, and reading Google's answer. index.ts does the fetching.
+ * scripts/test-fcm.mjs tests this file, signature included, with no network.
+ *
+ * Secret (Edge Functions → Secrets), never in the repository or in a chat:
+ *   FCM_SERVICE_ACCOUNT   the whole JSON file Firebase gives you under Project
+ *                         settings → Service accounts → Generate new private key.
+ *                         It is a key that can send to every Saloni phone.
+ */
+
+
+export interface ServiceAccount {
+  projectId: string;
+  clientEmail: string;
+  privateKeyPem: string;
+}
+
+/** The parts of the service account JSON that are used, or null if it is not one. */
+export function readServiceAccount(raw: string | undefined): ServiceAccount | null {
+  if (!raw) return null;
+  try {
+    const json = JSON.parse(raw) as Record<string, unknown>;
+    const projectId = json.project_id;
+    const clientEmail = json.client_email;
+    const privateKeyPem = json.private_key;
+    if (typeof projectId !== 'string' || typeof clientEmail !== 'string' || typeof privateKeyPem !== 'string') {
+      return null;
+    }
+    if (!privateKeyPem.includes('PRIVATE KEY')) return null;
+    return { projectId, clientEmail, privateKeyPem };
+  } catch {
+    return null;
+  }
+}
+
+const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+export const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+function base64url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+const text = (value: string) => new TextEncoder().encode(value);
+
+/** The PEM's base64 body as bytes (PKCS#8, which is what Google issues). */
+function pemBytes(pem: string): Uint8Array<ArrayBuffer> {
+  const body = pem
+    .replace(/-----BEGIN [A-Z ]+-----/, '')
+    .replace(/-----END [A-Z ]+-----/, '')
+    .replace(/\\n/g, '')
+    .replace(/\s+/g, '');
+  const raw = atob(body);
+  // Backed by a plain ArrayBuffer, which is what crypto.subtle.importKey takes.
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/**
+ * The signed JWT Google trades for an access token (RFC 7523): an hour's
+ * validity, for the FCM scope only. `now` is in seconds, passed in so a test
+ * can fix it.
+ */
+export async function signedAssertion(account: ServiceAccount, now: number): Promise<string> {
+  const header = { alg: 'RS256', typ: 'JWT' };
+  const claims = {
+    iss: account.clientEmail,
+    scope: SCOPE,
+    aud: TOKEN_URL,
+    iat: now,
+    exp: now + 3600,
+  };
+  const unsigned =
+    `${base64url(text(JSON.stringify(header)))}.${base64url(text(JSON.stringify(claims)))}`;
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemBytes(account.privateKeyPem),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, text(unsigned));
+  return `${unsigned}.${base64url(new Uint8Array(signature))}`;
+}
+
+export function sendUrl(account: ServiceAccount): string {
+  return `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.projectId)}/messages:send`;
+}
+
+/**
+ * The FCM v1 message for one device.
+ *
+ * Mirrors what web-push sends: the same title, body, link and tag, composed in
+ * message.ts. `data.url` is what the app opens when the notification is tapped
+ * (the claim link for a seat). High priority on both platforms for the reason
+ * index.ts gives for web-push: a seat held fifteen minutes cannot wait for the
+ * phone to leave Doze. The time to live is the hold's own, so a phone that has
+ * been off for the whole hold never receives an offer that has passed.
+ */
+export function fcmMessage(token: string, push: PushMessage, ttlSeconds: number) {
+  return {
+    message: {
+      token,
+      notification: { title: push.title, body: push.body },
+      data: { url: push.url, tag: push.tag, lang: push.lang },
+      android: {
+        priority: 'HIGH',
+        ttl: `${Math.max(0, Math.floor(ttlSeconds))}s`,
+        // A second message with the same tag replaces the first on the lock
+        // screen rather than stacking, as the service worker does on the web.
+        // The channel is the app's own high-importance one (nativePush.ts), so
+        // a freed seat appears at the top of the screen rather than quietly in
+        // the tray under "Miscellaneous".
+        notification: { tag: push.tag, channel_id: 'saloni', icon: 'ic_stat_saloni', color: '#C9A227' },
+      },
+      apns: {
+        headers: {
+          'apns-priority': '10',
+          'apns-expiration': String(Math.floor(Date.now() / 1000) + Math.max(0, Math.floor(ttlSeconds))),
+          'apns-collapse-id': push.tag.slice(0, 64),
+        },
+        payload: { aps: { sound: 'default' } },
+      },
+    },
+  };
+}
+
+export type FcmOutcome = 'sent' | 'gone' | 'failed';
+
+/**
+ * Google's answer, in the three things the worker does about it. A token the
+ * app was uninstalled from comes back 404, or with the UNREGISTERED error code
+ * — retire it, as index.ts does for a web endpoint the push service forgot.
+ */
+export function readFcmAnswer(status: number, body: unknown): FcmOutcome {
+  if (status >= 200 && status < 300) return 'sent';
+  if (status === 404) return 'gone';
+  const details = (body as { error?: { details?: { errorCode?: string }[] } } | null)?.error?.details ?? [];
+  if (details.some((d) => d?.errorCode === 'UNREGISTERED')) return 'gone';
+  return 'failed';
+}
+
 // Saloni — the worker that drains the notifications outbox.
 //
 // Claims a batch of due messages, pushes each to every device its owner has
@@ -318,7 +470,7 @@ interface Device {
 
 interface Claimed {
   id: string;
-  channel: 'push' | 'whatsapp' | 'sms';
+  channel: 'push' | 'whatsapp' | 'sms' | 'email';
   template: string;
   locale: Locale;
   payload: OfferPayload & { expires_at?: string };
@@ -425,21 +577,85 @@ async function sendEmail(n: Claimed): Promise<void> {
   }
 }
 
+/**
+ * The Android and iPhone apps, through Firebase Cloud Messaging (./fcm.ts).
+ * Off until FCM_SERVICE_ACCOUNT is set; a phone that registered before then is
+ * reported as such in the outbox rather than silently skipped.
+ */
+const fcmAccount = readServiceAccount(Deno.env.get('FCM_SERVICE_ACCOUNT'));
+let fcmToken: { value: string; expires: number } | null = null;
+
+/** Google's access token, reused until five minutes before it lapses. */
+async function fcmAccessToken(): Promise<string> {
+  if (!fcmAccount) throw new Error('FCM_SERVICE_ACCOUNT is not set');
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmToken && fcmToken.expires - 300 > now) return fcmToken.value;
+  const response = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: await signedAssertion(fcmAccount, now),
+    }),
+    signal: AbortSignal.timeout(DEVICE_TIMEOUT_MS),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || typeof body.access_token !== 'string') {
+    throw new Error(`google token ${response.status}: ${String(body.error ?? '').slice(0, 80)}`);
+  }
+  fcmToken = { value: body.access_token, expires: now + Number(body.expires_in ?? 3600) };
+  return fcmToken.value;
+}
+
+async function sendNative(device: Device, push: PushMessage, ttl: number): Promise<'sent' | 'gone'> {
+  const response = await fetch(sendUrl(fcmAccount!), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await fcmAccessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(fcmMessage(device.endpoint, push, ttl)),
+    signal: AbortSignal.timeout(DEVICE_TIMEOUT_MS),
+  });
+  const body = await response.json().catch(() => null);
+  const outcome = readFcmAnswer(response.status, body);
+  if (outcome === 'failed') {
+    const why = (body as { error?: { status?: string } } | null)?.error?.status ?? '';
+    throw new Error(`fcm ${response.status} ${why}`.trim());
+  }
+  return outcome;
+}
+
 async function pushToDevices(n: Claimed): Promise<void> {
   if (n.devices.length === 0) throw new Error('no registered device');
 
-  const message = JSON.stringify(composeMessage(n.payload, n.locale));
+  const push = composeMessage(n.payload, n.locale);
+  const message = JSON.stringify(push);
   const ttl = ttlSeconds(n.payload);
 
   let delivered = 0;
   const problems: string[] = [];
 
   for (const device of n.devices.slice(0, MAX_DEVICES)) {
-    // Native devices will register here too once the Capacitor wrap exists,
-    // and they do not speak Web Push. Skipping rather than failing keeps one
-    // old iPhone from blocking the laptop that would have worked.
+    // The native apps hold an FCM token, not a web-push endpoint. A failure on
+    // one device never stops the others: one old phone must not block the
+    // laptop that would have worked.
+    if (device.platform === 'android' || device.platform === 'ios') {
+      if (!fcmAccount) {
+        problems.push(`${device.platform}: FCM_SERVICE_ACCOUNT not set`);
+        continue;
+      }
+      try {
+        if ((await sendNative(device, push, ttl)) === 'gone') {
+          await admin.rpc('retire_push_device', { p_endpoint: device.endpoint });
+          problems.push(`${device.platform}: gone, retired`);
+        } else {
+          delivered += 1;
+        }
+      } catch (e) {
+        problems.push(`${device.platform}: ${(e as Error).message}`.slice(0, 120));
+      }
+      continue;
+    }
     if (device.platform !== 'web') {
-      problems.push(`${device.platform}: no sender yet`);
+      problems.push(`${device.platform}: no sender`);
       continue;
     }
     if (!isPushServiceEndpoint(device.endpoint)) {

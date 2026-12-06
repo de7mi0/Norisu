@@ -8,8 +8,8 @@
 // get wrong than recreating a directory. Paste the whole thing in and deploy.
 //
 // If you use the CLI instead, deploy the directory rather than this file —
-// index.ts and review.ts are the originals, and review.ts is what
-// scripts/test-review-sign-in.mjs actually tests.
+// index.ts and review.ts are the originals, and the local modules are
+// what scripts/test-review-sign-in.mjs actually test.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 

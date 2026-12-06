@@ -48,6 +48,19 @@ jobs:
         run: node --experimental-strip-types scripts/test-notification-text.mjs
       - name: Who the reviewers' sign-in lets in
         run: node --experimental-strip-types scripts/test-review-sign-in.mjs
+      - name: The native-push sender, signature included
+        run: node --experimental-strip-types scripts/test-fcm.mjs
+      - name: A tapped phone notification opens only the app's own page
+        run: node --experimental-strip-types scripts/test-notification-link.mjs
+      - name: The Edge Functions type-check as deployed
+        run: ./scripts/typecheck-functions.sh
+      # typecheck-functions.sh rebuilt bundled.ts from its sources. If that
+      # changed anything, the committed file — the one pasted into Supabase —
+      # was out of date with the code it claims to be.
+      - name: The pasted bundles match their sources
+        run: git diff --exit-code -- supabase/functions
+      - name: The store listing fits each store's limits
+        run: node scripts/check-store-text.mjs
       - name: Open now, in Riyadh time
         run: node --experimental-strip-types scripts/test-hours.mjs
 

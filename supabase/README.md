@@ -1067,7 +1067,7 @@ installed app is less likely to have its service worker evicted).
 
 On **iPhone**, Safari only allows notifications for a page added to the home screen. The
 waitlist sheet says so in both languages when it detects an iPhone in an ordinary tab.
-There is no way around that short of the native app.
+There is no way around that short of the native app — see the next section.
 
 ### If no notification arrives at all
 
@@ -1156,6 +1156,69 @@ update notification_settings set quiet_from = '22:00', quiet_to = '08:00';
 The same table holds `rate_per_hour` (how many separate offers one person may be pinged
 about in an hour, default 4) and `app_base_url`, which is where the claim link points —
 change that when the app moves off GitHub Pages.
+
+## Notifications in the Android and iPhone apps
+
+The browser uses web-push (above). The phone apps cannot — a system WebView has no
+service worker — so they use **Firebase Cloud Messaging**, which reaches Android
+directly and passes iPhone messages on to Apple. Same outbox, same worker, same
+opt-outs: only the last hop changes. It is **off** until the steps below are done,
+and with it off the phone app says plainly that it cannot notify you yet.
+
+### 1. Apply migration 0032
+
+SQL Editor → paste `supabase/migrations/0032_native_push_tokens.sql` → **Run**.
+It makes the database accept a phone's Firebase token as a device address and still
+refuse anything else.
+
+### 2. Make a key the worker can send with
+
+1. Open **console.firebase.google.com** → your Saloni project.
+2. The gear next to **Project Overview** → **Project settings** → **Service accounts** tab.
+3. **Generate new private key** → **Generate key**. A `.json` file downloads.
+
+That file can send a notification to every Saloni phone. **Do not paste it into a chat,
+an e-mail or this repository.** It goes to exactly one place:
+
+4. Supabase → **Edge Functions** → **Secrets** → **Add new secret**.
+   - Name: `FCM_SERVICE_ACCOUNT`
+   - Value: open the downloaded file in a text editor, select **everything**
+     (from the first `{` to the last `}`), copy, paste.
+   - **Save**.
+5. Delete the downloaded file from your computer once it is saved. If it is ever
+   exposed, the same Service accounts page lets you delete that key and make a new one.
+
+### 3. Redeploy the worker
+
+Edge Functions → `send-notifications` → **Code** → select all, delete, paste the whole of
+`supabase/functions/send-notifications/bundled.ts` → **Deploy**. Same as the first time.
+Web push carries on exactly as before.
+
+### 4. Tell the app it may ask
+
+That is a one-line change in the repository (`VITE_NATIVE_PUSH=true` in `.env`), made
+by whoever builds the app — not a dashboard step. It is deliberately last: until steps
+1–3 are done, a phone that said yes would be registered and never hear anything.
+
+### 5. Check it on a phone
+
+Build the Android app (`docs/android-app.md`), sign in on the phone, join a waitlist and
+allow notifications. Then in the SQL Editor:
+
+```sql
+select platform, label, created_at from push_subscriptions order by created_at desc limit 5;
+```
+
+A row with platform `android` means the phone registered. Cancel the booking that holds
+that slot from another account, and the offer should arrive within a minute even with
+the phone locked. If it does not, `select status, error from notifications order by
+created_at desc limit 5;` says why — `FCM_SERVICE_ACCOUNT not set` means step 2 did not
+save, anything mentioning `401` or `403` means the key is from a different Firebase
+project than the app.
+
+**iPhone** needs two more things first, both in Apple's and Firebase's consoles: an
+APNs key uploaded to Firebase (Project settings → Cloud Messaging → Apple app
+configuration), and the iOS app added to the Firebase project. Neither exists yet.
 
 ## Running the tests
 

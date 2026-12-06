@@ -28,6 +28,15 @@ const config: CapacitorConfig = {
     // Saloni's dark rather than a white flash.
     backgroundColor: '#1c1913',
   },
+  plugins: {
+    // Native push (src/lib/nativePush.ts). On an iPhone a notification that
+    // arrives while the app is open is shown as a banner too, as it would be on
+    // the lock screen — a freed seat must not go unseen because the customer
+    // happened to be in the app. (Android shows them in the tray regardless.)
+    FirebaseMessaging: {
+      presentationOptions: ['alert', 'sound'],
+    },
+  },
 };
 
 export default config;

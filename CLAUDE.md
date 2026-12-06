@@ -57,8 +57,18 @@ default steps through WebView history and this app has none, so without it back 
 from any screen; **safe areas**, because Android 15 forces edge-to-edge for apps targeting
 SDK 35+ and `.viewport` now carries `env(safe-area-inset-*)` padding, which is a no-op wherever
 the insets are zero; and **push**, which a system WebView cannot do, so `isPushSupported()`
-returns false there and the app says it cannot message you rather than asking for a permission
-it would never use. **Native push is not built** — see §10.
+returns false there unless **native push** is switched on. Native push is **built and
+switched off** (`VITE_NATIVE_PUSH=false`): `lib/nativePush.ts` gets a Firebase Cloud Messaging
+token from `@capacitor-firebase/messaging` and registers it through the same
+`register_push_device()` (platform `android`/`ios`, no keys; 0032 holds the token's shape),
+and the worker sends it through FCM's HTTP v1 API (`send-notifications/fcm.ts`, a service-account
+JWT signed with WebCrypto, secret `FCM_SERVICE_ACCOUNT`). One sender for both phones: Firebase
+passes iPhone messages to Apple. Android gets its own high-importance channel `saloni` and a
+monochrome scissors icon (`res/drawable/ic_stat_saloni.xml`). The plugin is imported only inside
+the native shell; its unused web half imports Google's SDK, which `vite.config.ts` aliases to
+`lib/firebaseMessagingStub.ts`, so the website never loads it. A tapped notification opens only
+`?claim`/`?salon` on the app's own page (`lib/notificationLink.ts`). **Never run on a phone** —
+turning it on is `supabase/README.md` "Notifications in the Android and iPhone apps".
 
 **Deliberately absent: no CSS framework, no state library, no router.** Styling is inline styles
 plus a small `global.css`. Navigation is a `switch` on a screen name held in state. Do not
@@ -99,6 +109,9 @@ scripts/
   check-store-text.mjs        every store-listing field within its character limit
   test-notification-text.mjs  the words a push carries, in both languages
   test-hours.mjs              "Open now" from a salon's own hours, in Riyadh time
+  test-fcm.mjs                the native-push sender, its JWT signature included (28 checks)
+  test-notification-link.mjs  what a tapped phone notification may open (11 checks)
+  typecheck-functions.sh      both Edge Functions type-checked as deployed
 src/
   App.tsx                     screen router, tab bars, floating overlays
   theme.ts                    colour / type / placeholder-tile tokens
@@ -159,6 +172,7 @@ src/
   hooks/useDragScroll.ts      mouse-drag for horizontal rails
   hooks/useHardwareBack.ts  ★ the Android back button; a no-op in a browser
   lib/native.ts             ★ whether this is the native shell, and which platform
+  lib/nativePush.ts         ★ FCM registration inside the phone apps; off by flag
 capacitor.config.ts           app id, name, and the folder the native build loads
 android/                      the generated Android Studio project (committed)
 docs/android-app.md           installing Android Studio and running it on a phone
@@ -221,6 +235,8 @@ supabase/
                                       account and per CR number, names <= 60
   migrations/0031_review_sign_in_lock.sql  five wrong reviewer codes an hour,
                                       counted where no browser role can reach
+  migrations/0032_native_push_tokens.sql  a phone's FCM token as a device address,
+                                      and nothing else under platform android/ios
   migrations/0025_conversations.sql   messages: customer ↔ salon, customer ↔ Saloni.
                                       No table access at all; five functions that
                                       decide the caller's side themselves
@@ -234,7 +250,7 @@ supabase/
   seed.sql                    4 demo salons, 11 services, 6 staff, opening hours (verified counts)
   email-templates/magic-link.html  the sign-in e-mail; bilingual, carries {{ .Token }}
   tests/00_local_shim.sql     recreates Supabase's auth schema/roles for local testing
-  tests/01_policy_tests.sql   149 assertions
+  tests/01_policy_tests.sql   150 assertions
   README.md                   Supabase setup, approving a salon, applying a later migration
 docs/whatsapp-waitlist-template.md  the message a customer gets when a seat opens,
                               in both languages, plus how to get it approved by Meta
@@ -457,7 +473,7 @@ functions in 0003–0012 —
 `admin_reject_salon()`, `admin_close_salon()`, `admin_set_commission()` and the owner's
 own `my_salon_review()`, and 0025's conversations — `start_conversation()`,
 `post_message()`, `conversation_messages()`, `my_conversations()` and `staff_inbox()`.
-31 RLS policies (plus four on storage.objects). 149 assertions.
+31 RLS policies (plus four on storage.objects). 150 assertions.
 
 **Row policies are not the whole boundary — column privileges are the other half.** 0002 grants
 `insert, update, delete on all tables to authenticated`, which is column-blind, and a policy sees
@@ -697,6 +713,10 @@ disguises, one of them critical:
     address — close it for the hour. The count and both functions are reachable by
     `service_role` alone; assertion 149 checks each layer by name, because either alone
     still refuses the browser and so a test of the pair could not fail.
+42. **A phone's device address is a Firebase token and nothing else** (0032). Native devices
+    carry no keys, so the 0029 endpoint check could not apply to them; a token's own shape
+    (20–500 of `A-Za-z0-9_:-`) is held by constraint instead, so no URL can be smuggled in
+    under platform `android`. Assertion 150.
 
 **Conventions:**
 - Money is **integer halalas** (`15000` = 150.00 SAR). **Never floats.**
@@ -722,7 +742,7 @@ a Postgres of your own and leaves the starting to you. The server listens on a U
 never on a network port.
 
 It then creates a throwaway database, applies the migrations, runs all
-149 assertions, drops it. Each of 53–149 was checked against a database with its own protection
+150 assertions, drops it. Each of 53–150 was checked against a database with its own protection
 removed, and each fails there — a security assertion that cannot fail is worse than none. `tests/00_local_shim.sql` recreates the `auth` schema, `auth.uid()` and the
 `anon`/`authenticated` roles so policies are exercised exactly as in production. **That shim is
 never applied to Supabase.** After changing anything in `migrations/`, re-run `scripts/build-setup-sql.sh`.
@@ -1226,8 +1246,8 @@ the code before them.
    names. It is written, in both languages, at a URL a store reviewer can open — see §10 —
    but it is a draft until somebody qualified says otherwise, and both stores will ask for
    the URL before anything else.
-5. Compliance and the Capacitor wrap — `ROADMAP.md` Part B, Phases 4–5. Native push registers
-   in the same table through the same function, so only the worker's last hop changes.
+5. Compliance and the Capacitor wrap — `ROADMAP.md` Part B, Phases 4–5. **Native push is
+   built**: turn it on with the steps in `supabase/README.md`, then test on a real phone.
 6. **Tell an owner what happened to their salon.** The back office (0021) records every
    decision and the owner reads it — but only by opening the app. The outbox 0010 built for
    waitlist offers is the obvious channel: approved, turned down, published, closed. It is a
@@ -1251,7 +1271,7 @@ the code before them.
 
 ## 12. Working conventions
 
-- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (149 assertions);
+- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (150 assertions);
   UI changes with `scripts/browser-tests/` (814 checks, both languages), and the words a
   notification carries with `node --experimental-strip-types scripts/test-notification-text.mjs`
   (33 checks, both languages). Do not report something as

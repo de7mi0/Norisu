@@ -335,11 +335,12 @@ through the same function, and only the worker's last hop differs. A WhatsApp pr
   no Android SDK and no device here — so the first real run is the test. **iOS needs a Mac**:
   Xcode does not exist for Windows or Linux, and `npx cap add ios` is the whole of the work
   once there is one.
-- **Native push is the real remaining piece**, and it is not a flag. `push_subscriptions` and
-  `register_push_device()` hold a device token whatever its shape, so the database does not
-  change — but the worker sends over web-push and native needs Firebase Cloud Messaging for
-  Android and APNs for iOS. A week, not an afternoon. It is also what finally makes push work
-  on an iPhone without asking people to add Saloni to their home screen.
+- **Native push is built and switched off.** The app registers a Firebase Cloud Messaging token
+  through the same `register_push_device()` (0032 holds its shape) and the worker sends through
+  FCM, which passes iPhone messages on to Apple — one sender for both phones. To turn it on:
+  the service-account secret, the worker redeploy and the flag, in `supabase/README.md`. Then
+  the first test on a real Android phone. iPhone still needs the APNs key uploaded to Firebase
+  and the iOS app added there, which waits on a Mac or a cloud build.
 - **Publishing costs you instant deploys.** The web files are bundled inside the app, so a
   change reaches people after a release and a review rather than in forty seconds. Worth
   delaying the first submission until the app stops changing daily.
