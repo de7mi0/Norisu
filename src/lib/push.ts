@@ -19,12 +19,23 @@
  * notify somebody and then not doing it.
  */
 import { isNativeApp } from './native';
+import {
+  isNativePushAvailable,
+  nativePermission,
+  nativeSubscribe,
+  nativeSyncExisting,
+  nativeUnsubscribe,
+} from './nativePush';
 import { supabase } from './supabase';
 
 const vapidPublicKey: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '';
 
-/** False until VAPID keys exist and the sender is deployed. See supabase/README.md. */
-export const isPushConfigured = Boolean(vapidPublicKey);
+/**
+ * False until the sender can reach this device. In a browser that means VAPID
+ * keys exist and the worker is deployed (supabase/README.md); in the phone apps
+ * it means native push is switched on (`VITE_NATIVE_PUSH`, lib/nativePush.ts).
+ */
+export const isPushConfigured = isNativeApp() ? isNativePushAvailable() : Boolean(vapidPublicKey);
 
 export interface PushFailure {
   code:
@@ -47,17 +58,12 @@ export interface PushFailure {
  * design around, not a bug — see `isInstalled()`.
  */
 export function isPushSupported(): boolean {
-  // Not inside the native shell. Web push needs the browser's own push
-  // service, which a system WebView does not provide, so anything here would
-  // either fail or — worse — ask for permission and then never deliver.
-  //
-  // NATIVE PUSH IS NOT BUILT YET. It is a real piece of work rather than a
-  // flag: `push_subscriptions` and `register_push_device()` hold a device
-  // token whatever its shape, but the worker sends over web-push today and
-  // native needs Firebase Cloud Messaging for Android and APNs for iOS. Until
-  // then the app says it cannot message you (`waitlistNoPush`), which is true,
-  // and the seat is still held and still waiting when the app is next opened.
-  if (isNativeApp()) return false;
+  // Inside the native shell, web push is impossible — a system WebView has no
+  // push service — and the phone uses Firebase instead (lib/nativePush.ts).
+  // Until that is switched on the app says it cannot message you
+  // (`waitlistNoPush`), which is true, and the seat is still held and still
+  // waiting when the app is next opened.
+  if (isNativeApp()) return isNativePushAvailable();
 
   return (
     typeof window !== 'undefined' &&
@@ -79,7 +85,12 @@ export function isInstalled(): boolean {
 
 /** What the browser currently thinks, without asking again. */
 export function permission(): NotificationPermission | 'unsupported' {
-  return isPushSupported() ? Notification.permission : 'unsupported';
+  if (!isPushSupported()) return 'unsupported';
+  if (isNativeApp()) {
+    const p = nativePermission();
+    return p === 'prompt' ? 'default' : p;
+  }
+  return Notification.permission;
 }
 
 /**
@@ -110,7 +121,7 @@ function encodeKey(buffer: ArrayBuffer | null): string {
  * it once, and re-registering an unchanged file does nothing.
  */
 export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (!isPushSupported()) return null;
+  if (!isPushSupported() || isNativeApp()) return null;
   try {
     // Relative, so it works from a domain root and from the /Norisu/ sub-path
     // GitHub Pages serves. The scope follows the directory it sits in.
@@ -195,6 +206,11 @@ export async function subscribe(): Promise<PushFailure | null> {
   if (!isPushConfigured) return { code: 'notConfigured' };
   if (!isPushSupported()) return { code: 'unsupported' };
 
+  if (isNativeApp()) {
+    const failure = await nativeSubscribe();
+    return failure ? { code: failure } : null;
+  }
+
   let granted: NotificationPermission;
   try {
     granted = await Notification.requestPermission();
@@ -227,6 +243,10 @@ export async function subscribe(): Promise<PushFailure | null> {
  */
 export async function syncExisting(): Promise<void> {
   if (!isPushConfigured || !isPushSupported()) return;
+  if (isNativeApp()) {
+    await nativeSyncExisting();
+    return;
+  }
   if (Notification.permission !== 'granted') return;
   try {
     const registration = (await navigator.serviceWorker.getRegistration()) ?? (await registerWorker());
@@ -241,6 +261,10 @@ export async function syncExisting(): Promise<void> {
 /** Stops this browser being notified, here and in the database. */
 export async function unsubscribe(): Promise<void> {
   if (!isPushSupported()) return;
+  if (isNativeApp()) {
+    await nativeUnsubscribe();
+    return;
+  }
   try {
     const registration = await navigator.serviceWorker.getRegistration();
     const sub = await registration?.pushManager.getSubscription();
@@ -270,13 +294,13 @@ export function pushState(): PushState {
     // nonsense inside an installed app — the native build IS the installed
     // app, and adding it again would change nothing. It falls through to
     // `unsupported`, whose wording ("we can't message you yet") is exactly
-    // right while native push is unbuilt.
+    // right while native push is switched off.
     if (isNativeApp()) return 'unsupported';
     const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
     const isApple = /iPhone|iPad|iPod/.test(ua);
     return isApple && !isInstalled() ? 'install' : 'unsupported';
   }
-  const current = Notification.permission;
+  const current = permission();
   if (current === 'granted') return 'on';
   if (current === 'denied') return 'denied';
   return 'ask';

@@ -45,7 +45,8 @@
 //                               push services require so they can complain
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
-import { composeEmail, composeMessage, type Locale, type OfferPayload } from './message.ts';
+import { composeEmail, composeMessage, type Locale, type OfferPayload, type PushMessage } from './message.ts';
+import { fcmMessage, readFcmAnswer, readServiceAccount, sendUrl, signedAssertion, TOKEN_URL } from './fcm.ts';
 
 const BATCH = 20;
 
@@ -58,7 +59,7 @@ interface Device {
 
 interface Claimed {
   id: string;
-  channel: 'push' | 'whatsapp' | 'sms';
+  channel: 'push' | 'whatsapp' | 'sms' | 'email';
   template: string;
   locale: Locale;
   payload: OfferPayload & { expires_at?: string };
@@ -165,21 +166,85 @@ async function sendEmail(n: Claimed): Promise<void> {
   }
 }
 
+/**
+ * The Android and iPhone apps, through Firebase Cloud Messaging (./fcm.ts).
+ * Off until FCM_SERVICE_ACCOUNT is set; a phone that registered before then is
+ * reported as such in the outbox rather than silently skipped.
+ */
+const fcmAccount = readServiceAccount(Deno.env.get('FCM_SERVICE_ACCOUNT'));
+let fcmToken: { value: string; expires: number } | null = null;
+
+/** Google's access token, reused until five minutes before it lapses. */
+async function fcmAccessToken(): Promise<string> {
+  if (!fcmAccount) throw new Error('FCM_SERVICE_ACCOUNT is not set');
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmToken && fcmToken.expires - 300 > now) return fcmToken.value;
+  const response = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: await signedAssertion(fcmAccount, now),
+    }),
+    signal: AbortSignal.timeout(DEVICE_TIMEOUT_MS),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || typeof body.access_token !== 'string') {
+    throw new Error(`google token ${response.status}: ${String(body.error ?? '').slice(0, 80)}`);
+  }
+  fcmToken = { value: body.access_token, expires: now + Number(body.expires_in ?? 3600) };
+  return fcmToken.value;
+}
+
+async function sendNative(device: Device, push: PushMessage, ttl: number): Promise<'sent' | 'gone'> {
+  const response = await fetch(sendUrl(fcmAccount!), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await fcmAccessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(fcmMessage(device.endpoint, push, ttl)),
+    signal: AbortSignal.timeout(DEVICE_TIMEOUT_MS),
+  });
+  const body = await response.json().catch(() => null);
+  const outcome = readFcmAnswer(response.status, body);
+  if (outcome === 'failed') {
+    const why = (body as { error?: { status?: string } } | null)?.error?.status ?? '';
+    throw new Error(`fcm ${response.status} ${why}`.trim());
+  }
+  return outcome;
+}
+
 async function pushToDevices(n: Claimed): Promise<void> {
   if (n.devices.length === 0) throw new Error('no registered device');
 
-  const message = JSON.stringify(composeMessage(n.payload, n.locale));
+  const push = composeMessage(n.payload, n.locale);
+  const message = JSON.stringify(push);
   const ttl = ttlSeconds(n.payload);
 
   let delivered = 0;
   const problems: string[] = [];
 
   for (const device of n.devices.slice(0, MAX_DEVICES)) {
-    // Native devices will register here too once the Capacitor wrap exists,
-    // and they do not speak Web Push. Skipping rather than failing keeps one
-    // old iPhone from blocking the laptop that would have worked.
+    // The native apps hold an FCM token, not a web-push endpoint. A failure on
+    // one device never stops the others: one old phone must not block the
+    // laptop that would have worked.
+    if (device.platform === 'android' || device.platform === 'ios') {
+      if (!fcmAccount) {
+        problems.push(`${device.platform}: FCM_SERVICE_ACCOUNT not set`);
+        continue;
+      }
+      try {
+        if ((await sendNative(device, push, ttl)) === 'gone') {
+          await admin.rpc('retire_push_device', { p_endpoint: device.endpoint });
+          problems.push(`${device.platform}: gone, retired`);
+        } else {
+          delivered += 1;
+        }
+      } catch (e) {
+        problems.push(`${device.platform}: ${(e as Error).message}`.slice(0, 120));
+      }
+      continue;
+    }
     if (device.platform !== 'web') {
-      problems.push(`${device.platform}: no sender yet`);
+      problems.push(`${device.platform}: no sender`);
       continue;
     }
     if (!isPushServiceEndpoint(device.endpoint)) {

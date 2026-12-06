@@ -68,6 +68,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return {
     plugins: [react(), contentSecurityPolicy(env.VITE_SUPABASE_URL)],
+    resolve: {
+      alias: {
+        // The push plugin's unused web half imports Google's web SDK; see the stub.
+        'firebase/messaging': new URL('./src/lib/firebaseMessagingStub.ts', import.meta.url).pathname,
+      },
+    },
     // Relative asset paths, so the built site works when served from a sub-path
     // such as https://<user>.github.io/Norisu/ as well as from a domain root.
     base: './',

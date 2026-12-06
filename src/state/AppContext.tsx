@@ -80,6 +80,7 @@ import {
   type WaitlistRequest,
 } from '../data/waitlist';
 import { isPushConfigured, pushState, registerWorker, subscribe as subscribeToPush, syncExisting } from '../lib/push';
+import { startNativePush } from '../lib/nativePush';
 import {
   deletePhoto as deletePhotoRow,
   describePhoto as describePhotoRow,
@@ -406,6 +407,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // anything and shows nothing.
   useEffect(() => {
     void registerWorker();
+    // The phone apps' half (lib/nativePush.ts): what the phone allows, the
+    // token kept current, and a tapped notification opened in the app. A no-op
+    // in a browser and while native push is switched off.
+    void startNativePush();
   }, []);
 
   // A subscription made before signing in belongs to nobody, and push services

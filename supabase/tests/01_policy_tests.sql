@@ -8243,4 +8243,47 @@ end
 $$;
 reset role;
 
+
+-- ---------------------------------------------------------------------------
+-- 150. A phone registers a Firebase token, and only something shaped like one
+--      (0032).
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  cust constant uuid := 'c1420000-0000-0000-0000-0000000000a3';
+  token constant text := 'dQw4w9WgXcQ:APA91bH' || repeat('x7_K-', 30);
+  n integer;
+begin
+  perform auth.login_as(cust);
+  set local role authenticated;
+  perform register_push_device(token, '', '', 'android', 'Android app');
+  perform register_push_device(token || 'ios', '', '', 'ios', 'iPhone app');
+  select count(*) into n from push_subscriptions where endpoint like 'dQw4w9WgXcQ%';
+  if n <> 2 then
+    raise exception 'FAIL 150a: a real-shaped token was not registered (% rows)', n;
+  end if;
+
+  begin
+    perform register_push_device('https://attacker.example/collect', '', '', 'android', '');
+    raise exception 'FAIL 150b: a web address was registered as an Android token';
+  exception when check_violation then null;
+  end;
+  begin
+    perform register_push_device(repeat('a', 501), '', '', 'ios', '');
+    raise exception 'FAIL 150c: a 501-character iPhone token was registered';
+  exception when check_violation then null;
+  end;
+  begin
+    perform register_push_device('<script>alert(1)</script>xxxxxxxx', '', '', 'android', '');
+    raise exception 'FAIL 150d: markup was registered as an Android token';
+  exception when check_violation then null;
+  end;
+  reset role;
+
+  delete from push_subscriptions where profile_id = cust;
+  raise notice 'PASS 150: a phone registers a Firebase token, and only something shaped like one';
+end
+$$;
+reset role;
+
 select 'ALL DATABASE TESTS PASSED' as result;

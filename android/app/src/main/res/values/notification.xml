@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The accent Android tints Saloni's notification icon with: the app's gold. -->
+    <color name="saloni_notification">#C9A227</color>
+    <!-- Must match NATIVE_CHANNEL in src/lib/nativePush.ts and channel_id in fcm.ts. -->
+    <string name="saloni_notification_channel" translatable="false">saloni</string>
+</resources>
