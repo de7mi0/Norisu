@@ -58,7 +58,8 @@ from any screen; **safe areas**, because Android 15 forces edge-to-edge for apps
 SDK 35+ and `.viewport` now carries `env(safe-area-inset-*)` padding, which is a no-op wherever
 the insets are zero; and **push**, which a system WebView cannot do, so `isPushSupported()`
 returns false there unless **native push** is switched on. Native push is **built and
-switched off** (`VITE_NATIVE_PUSH=false`): `lib/nativePush.ts` gets a Firebase Cloud Messaging
+switched on** (`VITE_NATIVE_PUSH=true`, December 2026, after the owner set the secret,
+redeployed the worker and applied 0032): `lib/nativePush.ts` gets a Firebase Cloud Messaging
 token from `@capacitor-firebase/messaging` and registers it through the same
 `register_push_device()` (platform `android`/`ios`, no keys; 0032 holds the token's shape),
 and the worker sends it through FCM's HTTP v1 API (`send-notifications/fcm.ts`, a service-account
@@ -67,8 +68,9 @@ passes iPhone messages to Apple. Android gets its own high-importance channel `s
 monochrome scissors icon (`res/drawable/ic_stat_saloni.xml`). The plugin is imported only inside
 the native shell; its unused web half imports Google's SDK, which `vite.config.ts` aliases to
 `lib/firebaseMessagingStub.ts`, so the website never loads it. A tapped notification opens only
-`?claim`/`?salon` on the app's own page (`lib/notificationLink.ts`). **Never run on a phone** —
-turning it on is `supabase/README.md` "Notifications in the Android and iPhone apps".
+`?claim`/`?salon` on the app's own page (`lib/notificationLink.ts`). **Not yet seen arriving
+on a phone** — the first Android build is the test; `supabase/README.md` "Notifications in
+the Android and iPhone apps" step 5 says how to check it.
 
 **Deliberately absent: no CSS framework, no state library, no router.** Styling is inline styles
 plus a small `global.css`. Navigation is a `switch` on a screen name held in state. Do not
@@ -172,7 +174,7 @@ src/
   hooks/useDragScroll.ts      mouse-drag for horizontal rails
   hooks/useHardwareBack.ts  ★ the Android back button; a no-op in a browser
   lib/native.ts             ★ whether this is the native shell, and which platform
-  lib/nativePush.ts         ★ FCM registration inside the phone apps; off by flag
+  lib/nativePush.ts         ★ FCM registration inside the phone apps; VITE_NATIVE_PUSH
 capacitor.config.ts           app id, name, and the folder the native build loads
 android/                      the generated Android Studio project (committed)
 docs/android-app.md           installing Android Studio and running it on a phone
@@ -1247,7 +1249,7 @@ the code before them.
    but it is a draft until somebody qualified says otherwise, and both stores will ask for
    the URL before anything else.
 5. Compliance and the Capacitor wrap — `ROADMAP.md` Part B, Phases 4–5. **Native push is
-   built**: turn it on with the steps in `supabase/README.md`, then test on a real phone.
+   built and on**; what remains is seeing an offer arrive on a real Android phone.
 6. **Tell an owner what happened to their salon.** The back office (0021) records every
    decision and the owner reads it — but only by opening the app. The outbox 0010 built for
    waitlist offers is the obvious channel: approved, turned down, published, closed. It is a

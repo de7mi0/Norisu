@@ -335,7 +335,7 @@ through the same function, and only the worker's last hop differs. A WhatsApp pr
   no Android SDK and no device here — so the first real run is the test. **iOS needs a Mac**:
   Xcode does not exist for Windows or Linux, and `npx cap add ios` is the whole of the work
   once there is one.
-- **Native push is built and switched off.** The app registers a Firebase Cloud Messaging token
+- **Native push is built and switched on** (December 2026); not yet seen on a phone. The app registers a Firebase Cloud Messaging token
   through the same `register_push_device()` (0032 holds its shape) and the worker sends through
   FCM, which passes iPhone messages on to Apple — one sender for both phones. To turn it on:
   the service-account secret, the worker redeploy and the flag, in `supabase/README.md`. Then
