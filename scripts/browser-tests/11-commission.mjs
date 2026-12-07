@@ -16,6 +16,7 @@
 // What is actually owed is assertions 112-115's business, not these: a stub
 // agrees to anything.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -84,7 +85,7 @@ async function install(page) {
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toEarnings(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

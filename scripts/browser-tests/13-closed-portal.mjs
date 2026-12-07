@@ -16,6 +16,7 @@
 // These check the sentence, because the sentence is the whole fix. They are
 // confirmed to fail against the code before 0020.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -73,7 +74,7 @@ async function install(page) {
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toPortalHub(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

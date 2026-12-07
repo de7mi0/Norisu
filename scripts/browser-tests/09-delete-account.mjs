@@ -11,6 +11,7 @@
 // a stub will agree to anything. These prove the app asks properly, sends the
 // call, and explains a refusal.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -64,7 +65,7 @@ async function install(page) {
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toProfile(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

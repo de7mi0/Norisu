@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -251,7 +252,7 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` — ${detail}`}`);
 }
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function open(mutate) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });

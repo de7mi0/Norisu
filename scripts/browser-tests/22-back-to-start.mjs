@@ -7,6 +7,7 @@
 // back to the screen where you choose. Both buttons now say "Back to start" and
 // go there, in both languages.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -18,7 +19,7 @@ const ok = (route, body) => route.fulfill({ status: 200, contentType: 'applicati
 
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 for (const arabic of [false, true]) {
   const L = arabic ? 'AR' : 'EN';

@@ -16,6 +16,7 @@
 // What closing actually DOES to the rows is assertions 116-118's business, not
 // these: a stub agrees to anything.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -83,7 +84,7 @@ async function install(page) {
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 // Entering the vendor portal lands on Business details, which is where closing
 // lives — so a reviewer looking for it does not have to go anywhere.

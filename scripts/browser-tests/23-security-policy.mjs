@@ -11,6 +11,7 @@
 // none — and then tries four things an attacker's script would, each of which
 // must be refused. Runs against a build: the policy is injected at build time.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -26,7 +27,7 @@ const ok = (route, body) => route.fulfill({ status: 200, contentType: 'applicati
 
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function open(arabic) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });

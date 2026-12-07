@@ -31,9 +31,10 @@ built out as a real app. The implementation is the source of truth now.
 codebase with **Capacitor** — no rewrite. The web build is the development and testing surface.
 **Android is wrapped** (`android/`, `capacitor.config.ts`, `docs/android-app.md`); **iOS is not,
 and cannot be from here** — Xcode runs only on macOS, and `npx cap add ios` is the whole of it
-once there is a Mac. Nothing in the wrap has been run on a handset: the sandbox has no Android
-SDK and no device, so everything about the native build is written from the specifications and
-is unverified until the first real run.
+once there is a Mac. **The Android app has run on the owner's own phone** (December 2026,
+built on Windows in Android Studio, Java 21, installed over USB) — it opens and shows the app.
+Nothing beyond that has been checked on a handset yet: the safe areas, the back button, Arabic,
+sign-in and native push are the list in `docs/android-app.md` "What to check on that first run".
 
 **Scale:** 76 TypeScript files, ~17,000 lines. ~4,000 lines of migrations, ~9,000 including tests and seed.
 

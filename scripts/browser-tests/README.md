@@ -143,3 +143,12 @@ JPEG carrying a fake EXIF GPS tag, feeds it through the actual file picker, and 
 bytes leaving the browser. Nothing is stubbed between the file and the wire, so it is a
 genuine proof that the coordinates are gone rather than a check that we called something
 named `stripExif`.
+
+## Supabase is always unreachable here
+
+Every check launches Chromium with `OFFLINE_ARGS` from `offline.mjs`, which makes
+`*.supabase.co` unresolvable. A check either stubs Supabase with `page.route()`
+(answered before any DNS lookup, so unaffected) or gets the bundled sample data.
+Without it, a check that relied on "no backend" passed in the sandbox — whose
+proxy blocks supabase.co — and failed on GitHub, where the live project answered
+with real salons. New checks must import it too.

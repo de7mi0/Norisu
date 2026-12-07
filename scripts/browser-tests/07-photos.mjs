@@ -9,6 +9,7 @@
 // so this is the difference between publishing a salon's pictures and
 // publishing its address.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -138,7 +139,7 @@ async function exifJpeg(page) {
   });
 }
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toGallery(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
