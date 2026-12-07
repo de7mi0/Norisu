@@ -109,7 +109,7 @@ scripts/
   build-function-bundle.sh    inlines the worker into one pasteable file
   check-secrets.mjs           fails the build if a secret is committed or in the site
   test-check-secrets.mjs      13 checks that it catches what it claims to
-  browser-tests/              829 Chromium checks in both languages; see its README
+  browser-tests/              858 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
   store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
@@ -1279,7 +1279,7 @@ the code before them.
 ## 12. Working conventions
 
 - **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (150 assertions);
-  UI changes with `scripts/browser-tests/` (829 checks, both languages), and the words a
+  UI changes with `scripts/browser-tests/` (858 checks, both languages), and the words a
   notification carries with `node --experimental-strip-types scripts/test-notification-text.mjs`
   (33 checks, both languages). Do not report something as
   working because the code looks right.
