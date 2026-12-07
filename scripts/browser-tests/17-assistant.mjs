@@ -20,6 +20,7 @@
 // The stub agrees to anything, so who may read or write what is for
 // assertions 131-136 to prove. These prove the app asks the right thing.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -103,7 +104,7 @@ const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 const text = async (page) => (await page.locator('body').innerText()).replace(/\n/g, ' ');
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function open(arabic, mode = /I'm a customer|أنا عميل/i) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });

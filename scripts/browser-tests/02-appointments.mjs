@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -131,7 +132,7 @@ const check = (name, okv, detail = '') => {
   console.log(`${okv ? 'PASS' : 'FAIL'}  ${name}${okv || !detail ? '' : ` — ${detail}`}`);
 };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toCalendar(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

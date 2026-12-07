@@ -14,6 +14,7 @@
 // every OTHER address still signs in the normal way. Who the function lets in
 // is scripts/test-review-sign-in.mjs; its lock is database assertion 149.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -57,7 +58,7 @@ async function install(page, functionAnswer, lang = 'en') {
 
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function signIn(page, arabic, email, code) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

@@ -14,6 +14,7 @@
 // What these prove is that the app sends the right call and renders the answer
 // correctly in both languages. Confirmed to fail against the code before 0021.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -89,7 +90,7 @@ async function install(page) {
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function toRegister(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });

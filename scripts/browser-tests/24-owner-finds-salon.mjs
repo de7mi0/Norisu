@@ -12,6 +12,7 @@
 // stubs answer every salon query with the same salon whatever it asks; this
 // one answers only the right question.
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -76,7 +77,7 @@ async function install(page, world) {
 
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 for (const arabic of [false, true]) {
   const L = arabic ? 'AR' : 'EN';

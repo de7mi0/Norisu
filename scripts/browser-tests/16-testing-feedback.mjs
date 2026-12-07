@@ -12,6 +12,7 @@
 //   * booking sometimes showed every time as taken — two causes, one a salon
 //     with no team and one a reschedule that asked about the wrong stylist
 import { chromium } from 'playwright';
+import { OFFLINE_ARGS } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -24,7 +25,7 @@ const SALON_B = 'bbbbbbbb-0000-0000-0000-000000000002';
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
-const browser = await chromium.launch({ executablePath: BROWSER });
+const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
 async function start(page, arabic, who = /I'm a customer|أنا عميل/i) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
