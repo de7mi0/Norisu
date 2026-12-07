@@ -56,8 +56,12 @@ build produces is bundled inside an Android app. Three things genuinely differ a
 isolated to one file: the **hardware back button** (`hooks/useHardwareBack.ts`) — Capacitor's
 default steps through WebView history and this app has none, so without it back closes the app
 from any screen; **safe areas**, because Android 15 forces edge-to-edge for apps targeting
-SDK 35+ and `.viewport` now carries `env(safe-area-inset-*)` padding, which is a no-op wherever
-the insets are zero; and **push**, which a system WebView cannot do, so `isPushSupported()`
+SDK 35+, so every screen sits inside `.safe`, a layer in `.viewport` whose edges are
+`env(safe-area-inset-*)` — a no-op wherever the insets are zero. (The first attempt padded
+`.viewport` and moved nothing: absolutely positioned screens fill the padding box, padding
+included. Found and fixed before the first on-phone check; browser check 26 fakes the insets
+through DevTools and measures. `hooks/useSystemBarStyle.ts` sets the clock's colour to match
+the screen.) And **push**, which a system WebView cannot do, so `isPushSupported()`
 returns false there unless **native push** is switched on. Native push is **built and
 switched on** (`VITE_NATIVE_PUSH=true`, December 2026, after the owner set the secret,
 redeployed the worker and applied 0032): `lib/nativePush.ts` gets a Firebase Cloud Messaging
@@ -105,7 +109,7 @@ scripts/
   build-function-bundle.sh    inlines the worker into one pasteable file
   check-secrets.mjs           fails the build if a secret is committed or in the site
   test-check-secrets.mjs      13 checks that it catches what it claims to
-  browser-tests/              814 Chromium checks in both languages; see its README
+  browser-tests/              829 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
   store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
@@ -1275,7 +1279,7 @@ the code before them.
 ## 12. Working conventions
 
 - **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (150 assertions);
-  UI changes with `scripts/browser-tests/` (814 checks, both languages), and the words a
+  UI changes with `scripts/browser-tests/` (829 checks, both languages), and the words a
   notification carries with `node --experimental-strip-types scripts/test-notification-text.mjs`
   (33 checks, both languages). Do not report something as
   working because the code looks right.

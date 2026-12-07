@@ -22,6 +22,10 @@ Read `CLAUDE.md` first; it is the full brief. This page is only what is in fligh
 
 1. **Test on the phone** — `docs/android-app.md` "What to check on that first run":
    top of screen under the status bar, back button, Arabic layout, signing in.
+   *Before testing (7 December):* the status-bar CSS was found to move nothing and
+   was fixed (`.safe` in `global.css`, browser check 26), and the clock's colour now
+   follows the screen (`hooks/useSystemBarStyle.ts`). Pull, `npm run android`, Run
+   again before checking — the build on the phone predates it.
 2. **Test native push on the phone** — `supabase/README.md` "Notifications in the
    Android and iPhone apps", step 5: join a waitlist, allow notifications, check
    `push_subscriptions` has an `android` row, cancel that slot from another account,

@@ -85,8 +85,9 @@ export function ScreenHeader({
  * laid out against that container and then scrolls away with the content — so a
  * bar nested inside only *looks* pinned until the screen is scrolled, at which
  * point it rides up and covers whatever is beneath it. Outside, `bottom: 0`
- * resolves against `.viewport`, which is exactly how the tab bar and the
- * assistant button in App.tsx already pin themselves.
+ * resolves against `.safe` — the safe-area box inside `.viewport` — which is
+ * exactly how the tab bar and the assistant button in App.tsx already pin
+ * themselves, clear of the phone's navigation bar.
  *
  *     <>
  *       <Screen bottomInset={96}>…</Screen>
