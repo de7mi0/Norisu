@@ -65,6 +65,15 @@ npm run android:open
 
 That builds, syncs, and opens Android Studio on the `android/` folder.
 
+If Android Studio asks you to **"Select Gradle JVM"**, choose **Use JVM 21**. A
+new Android Studio defaults to Java 25, which this project's Gradle (8.14) does
+not support; 21 is what Capacitor 8 is built for.
+
+**No Wi-Fi?** Use the USB cable below — it needs no network, and the computer can
+stay on your phone's hotspot for internet. Wireless debugging needs both on the
+same Wi-Fi and most phones refuse it while they are the hotspot. The first build
+downloads several hundred MB of tools, so mind mobile data.
+
 The first time, Android Studio spends several minutes on "Gradle sync" —
 downloading the build tools. Let it finish. If it offers to upgrade the Gradle
 plugin or the Android Gradle version, **say no** for now: the versions
