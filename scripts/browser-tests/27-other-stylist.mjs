@@ -34,11 +34,6 @@ function sess(id, email) {
 // A fake backend that actually holds state, so a join shows up on the next read.
 const db = { mine: [], queue: [], rpc: [], reject: null, waitlistEnabled: true };
 
-const tomorrow = () => {
-  const d = new Date(); d.setDate(d.getDate() + 1);
-  return `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
-};
-
 // Two stylists. Layla is booked at 16:30; at 17:00 both are booked.
 function slots(staffId) {
   const out = []; const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1);

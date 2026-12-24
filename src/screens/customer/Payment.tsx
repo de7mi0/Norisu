@@ -1,3 +1,4 @@
+import { PayMark } from '../../components/PayMark';
 import { Photo } from '../../components/Photo';
 import { BottomBar, Screen, ScreenHeader } from '../../components/Screen';
 import { PAY_METHODS } from '../../data/payments';
@@ -152,25 +153,7 @@ export function Payment() {
                     textAlign: 'start',
                   }}
                 >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 44,
-                      height: 28,
-                      borderRadius: 6,
-                      background: method.badgeBg,
-                      border: `1px solid ${method.badgeBd}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      font: `800 10px ${font.sans}`,
-                      letterSpacing: '-.02em',
-                      color: method.badgeFg,
-                      flex: 'none',
-                    }}
-                  >
-                    {method.badge}
-                  </span>
+                  <PayMark method={method} />
                   <span style={{ flex: 1 }}>
                     <span style={{ display: 'block', font: `600 13px ${font.sans}` }}>
                       {isArabic ? method.nameAr : method.name}
