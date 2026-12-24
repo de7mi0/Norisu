@@ -1,6 +1,6 @@
 # Browser checks
 
-858 checks that drive the built app in real Chromium, in **both languages**, against a
+890 checks that drive the built app in real Chromium, in **both languages**, against a
 fake Supabase. They exist because `CLAUDE.md` §12 says UI changes are driven in a
 browser before being called done — and because several real bugs in this project were
 found here rather than by reading the code: an action bar that scrolled over the slot
@@ -34,6 +34,8 @@ scrambled inside Arabic text.
 | `24-owner-finds-salon.mjs` | How the portal finds the owner's salon after 0030 hid `owner_id`: through `my_salon_id()`, still through the old filter before the migration is applied, and nothing invented for an account that owns none. The app before this change fails 8 of 14 |
 | `25-review-sign-in.mjs` | The app-store reviewers' sign-in: the review address is sent no e-mail, its code goes to the `review-sign-in` function and the session it returns is kept, a wrong code and a locked hour read like any other, and every other address still signs in through Supabase. Needs a build whose review account is `review@example.test` (`VITE_REVIEW_EMAIL_SHA256`); `run-browser-tests.sh` makes one. The app before it fails 14 of 22 |
 | `26-safe-area.mjs` | The phone app's status bar and navigation bar: with insets faked through DevTools (`Emulation.setSafeAreaInsetsOverride`) so `env(safe-area-inset-*)` takes real values, the top controls move down and the tab bar up by exactly the inset, the strip under the clock matches the screen, and with no insets nothing moves. The code before it fails 8 of 15 |
+| `27-other-stylist.mjs` | A time the chosen stylist is busy but a colleague is free: shown as "other stylist" rather than as a waiting list, tapping it books "any professional", and the salon page's total includes VAT. The code before it showed the waiting list |
+| `28-owner-alerts.mjs` | The salon owner's **New booking alerts** row on More: present for an owner, says whether this device allows notifications, and tapping it registers the device — or, when blocked, says how to allow them and registers nothing |
 | `15-search.mjs` | Finding a salon by name on Explore, the Arabic folding that decides whether the field feels like it works, and that a district or a tag is **not** matched |
 
 `11-commission.mjs` has three checks worth more than the rest, and none of them is about

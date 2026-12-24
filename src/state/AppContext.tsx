@@ -2047,6 +2047,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     flash(failure ? t.remindRefused : t.remindOn);
   }, [flash, t]);
 
+  // The salon owner's way to be told about new bookings (0033). The customer
+  // side asks for notification permission when joining a waitlist or after
+  // booking — moments an owner never reaches — so without this row an owner's
+  // phone was never registered and the alert had nowhere to go.
+  const enableBookingAlerts = useCallback(async () => {
+    const push = pushState();
+    if (!isPushConfigured || (push !== 'ask' && push !== 'on')) {
+      flash(t.alertsRefused);
+      return;
+    }
+    const failure = await subscribeToPush();
+    flash(failure ? t.alertsRefused : t.alertsOn);
+  }, [flash, t]);
+
   const leaveWaitlist = useCallback(
     async (entryId: string) => {
       const failure = await leaveWaitlistRow(entryId);
@@ -2470,6 +2484,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleSave,
       remindersOn,
       enableReminders,
+      enableBookingAlerts,
       openSalonChat,
       openInboxThread,
       sendThreadMessage,
@@ -2497,6 +2512,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleSave,
       remindersOn,
       enableReminders,
+      enableBookingAlerts,
       openSalonChat,
       openInboxThread,
       sendThreadMessage,

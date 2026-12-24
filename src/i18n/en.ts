@@ -117,6 +117,10 @@ export const en = {
   remindHint: 'We send a notification the day before and 2 hours before.',
   remindOn: 'Reminders are on ✓',
   remindRefused: 'Notifications are off for Saloni on this device, so we can’t remind you here.',
+  /** The salon owner's "Booking alerts" row (0033). */
+  alertsTitle: 'New booking alerts',
+  alertsOn: 'This device will be told about new bookings ✓',
+  alertsRefused: 'Notifications are off for Saloni on this device. Allow them in the phone’s settings to get booking alerts.',
   viewBookings: 'View my bookings',
   backHome: 'Back to home',
 

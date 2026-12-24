@@ -2,10 +2,20 @@ import { LangToggle } from '../../components/LangToggle';
 import { SampleDataNotice } from '../../components/SampleDataNotice';
 import { Screen } from '../../components/Screen';
 import { VENDOR_NAME } from '../../data/vendor';
+import { pushState } from '../../lib/push';
 import { accountLabel } from '../../state/account';
 import { useApp } from '../../state/context';
 import { color, font } from '../../theme';
 import type { VendorScreen } from '../../types';
+
+const ALERT_STATE = {
+  on: 'notifyOn',
+  ask: 'notifyOff',
+  denied: 'notifyBlocked',
+  install: 'notifyInstall',
+  unsupported: 'notifyUnavailable',
+  off: 'notifyUnavailable',
+} as const;
 
 /** Vendor settings hub. */
 export function More() {
@@ -21,6 +31,7 @@ export function More() {
     session,
     signOut,
     salons,
+    enableBookingAlerts,
   } = useApp();
   const signedIn = session.status === 'signedIn';
   // Saloni's back office, for an administrator who came in through the salon
@@ -58,6 +69,17 @@ export function More() {
             : `${inbox.items.length}`,
       onSelect: go('v_inbox'),
     },
+    ...(owner.salon
+      ? [
+          {
+            // A push to this phone whenever a customer books (0033). The value
+            // is what the device really allows, as on the customer's Profile.
+            label: t.alertsTitle,
+            value: t[ALERT_STATE[pushState()]],
+            onSelect: () => void enableBookingAlerts(),
+          },
+        ]
+      : []),
     {
       // Real per-salon settings, so the value shown is the real one.
       label: t.hoursTitle,

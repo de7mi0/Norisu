@@ -8286,4 +8286,125 @@ end
 $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- 151. The salon is told when a customer books (0033) — and not about a
+--      walk-in it typed itself, its owner's own booking, or anything while
+--      the switch is off.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  owner_id constant uuid := 'c1510000-0000-0000-0000-000000000001';
+  cust     constant uuid := 'c1510000-0000-0000-0000-000000000002';
+  salon    constant uuid := 'c1510000-0000-0000-0000-0000000000a1';
+  stylist  constant uuid := 'c1510000-0000-0000-0000-0000000000b1';
+  svc      constant uuid := 'c1510000-0000-0000-0000-0000000000c1';
+  made     record;
+  r        notifications%rowtype;
+  n        integer;
+  day      date := test_day(3);
+begin
+  insert into auth.users (id, email) values (owner_id, 'owner151@example.com'), (cust, 'cust151@example.com');
+  update profiles set locale = 'ar' where id = owner_id;
+  update profiles set full_name = 'Huda A.' where id = cust;
+  insert into salons (id, owner_id, slug, name_en, name_ar, is_verified, is_published, cr_number)
+  values (salon, owner_id, 'alert-151', 'Alert Salon', 'صالون التنبيه ١٥١', true, true, '1010151151');
+  insert into staff (id, salon_id, name_en, name_ar) values (stylist, salon, 'Reem S.', 'ريم س.');
+  insert into services (id, salon_id, name_en, name_ar, duration_minutes, price_halalas)
+  values (svc, salon, 'Blow-dry', 'تصفيف', 45, 10000);
+  insert into working_hours (salon_id, day_of_week, opens_at, closes_at)
+  select salon, d, time '10:00', time '23:00' from generate_series(0, 6) d;
+  insert into push_subscriptions (profile_id, endpoint, p256dh, auth)
+  values (owner_id, 'https://fcm.googleapis.com/fcm/send/owner-151', 'k', 'a');
+
+  -- Off: a customer books and nothing is queued for the owner.
+  update notification_settings set owner_booking_alerts = false, notices_enabled = false, channels = '{push}';
+  set constraints bookings_notify_owner deferred;
+  perform auth.login_as(cust);
+  set local role authenticated;
+  select * into made from create_booking(salon, null, array[svc], (day + time '12:00') at time zone 'Asia/Riyadh', 'cash');
+  reset role;
+  set constraints bookings_notify_owner immediate;
+  select count(*) into n from notifications where booking_id = made.booking_id and profile_id = owner_id;
+  if n <> 0 then
+    raise exception 'FAIL 151a: % owner alerts queued while the switch is off', n;
+  end if;
+
+  -- On, and independent of 0028's customer notices, which stay off.
+  update notification_settings set owner_booking_alerts = true;
+  set constraints bookings_notify_owner deferred;
+  perform auth.login_as(cust);
+  set local role authenticated;
+  select * into made from create_booking(salon, stylist, array[svc], (day + time '15:00') at time zone 'Asia/Riyadh', 'mada');
+  reset role;
+  set constraints bookings_notify_owner immediate;
+  select * into r from notifications
+   where booking_id = made.booking_id and profile_id = owner_id and template = 'salon_new_booking';
+  if r.id is null or r.channel <> 'push' or r.send_after > now() + interval '1 minute' then
+    raise exception 'FAIL 151b: no immediate push to the owner when a customer booked';
+  end if;
+  if r.locale <> 'ar' or r.payload ->> 'kind' <> 'salon_new_booking'
+     or r.payload -> 'services' ->> 'ar' <> 'تصفيف'
+     or r.payload -> 'staff' ->> 'en' <> 'Reem S.'
+     or r.payload ->> 'customer' <> 'Huda A.'
+     or r.payload ->> 'reference' is null then
+    raise exception 'FAIL 151c: the alert does not say what, with whom and for whom, in the owner''s language: %', r.payload;
+  end if;
+  -- Guarantee 9: a display name and nothing else about the customer.
+  if r.payload::text like '%cust151%' or r.payload ? 'email' or r.payload ? 'phone' then
+    raise exception 'FAIL 151d: the alert carries the customer''s contact details: %', r.payload;
+  end if;
+  if exists (select 1 from notifications where booking_id = made.booking_id and profile_id = cust) then
+    raise exception 'FAIL 151e: the customer was sent something although customer notices are off';
+  end if;
+
+  -- A walk-in the owner typed: nothing.
+  set constraints bookings_notify_owner deferred;
+  perform auth.login_as(owner_id);
+  set local role authenticated;
+  select * into made from create_walkin_booking(salon, null, array[svc], (day + time '18:00') at time zone 'Asia/Riyadh', 'Sara', null);
+  reset role;
+  set constraints bookings_notify_owner immediate;
+  if exists (select 1 from notifications where booking_id = made.booking_id) then
+    raise exception 'FAIL 151f: the owner was alerted about a walk-in they wrote down themselves';
+  end if;
+
+  -- The owner booking at their own salon: nothing.
+  set constraints bookings_notify_owner deferred;
+  perform auth.login_as(owner_id);
+  set local role authenticated;
+  select * into made from create_booking(salon, null, array[svc], (day + time '20:00') at time zone 'Asia/Riyadh', 'cash');
+  reset role;
+  set constraints bookings_notify_owner immediate;
+  if exists (select 1 from notifications where booking_id = made.booking_id and template = 'salon_new_booking') then
+    raise exception 'FAIL 151g: the owner was alerted about their own booking';
+  end if;
+
+  -- An owner with no device and no e-mail channel: nothing undeliverable queued.
+  delete from push_subscriptions where profile_id = owner_id;
+  set constraints bookings_notify_owner deferred;
+  perform auth.login_as(cust);
+  set local role authenticated;
+  select * into made from create_booking(salon, null, array[svc], (day + time '13:00') at time zone 'Asia/Riyadh', 'cash');
+  reset role;
+  set constraints bookings_notify_owner immediate;
+  if exists (select 1 from notifications where booking_id = made.booking_id and profile_id = owner_id) then
+    raise exception 'FAIL 151h: an alert was queued for an owner with nothing to receive it';
+  end if;
+
+  -- Nobody in the browser can queue one for somebody else's salon.
+  perform auth.login_as(cust);
+  set local role authenticated;
+  begin
+    perform enqueue_owner_booking_alert(made.booking_id);
+    raise exception 'FAIL 151i: a customer called the owner-alert function directly';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
+  update notification_settings set owner_booking_alerts = false;
+  raise notice 'PASS 151: the salon is told when a customer books, and not otherwise';
+end
+$$;
+reset role;
+
 select 'ALL DATABASE TESTS PASSED' as result;

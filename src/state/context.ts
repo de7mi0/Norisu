@@ -237,6 +237,8 @@ export interface AppContextValue {
   remindersOn: boolean;
   /** Asks for notification permission and registers this device. */
   enableReminders: () => Promise<void>;
+  /** The salon owner's "Booking alerts" row: registers this device for push (0033). */
+  enableBookingAlerts: () => Promise<void>;
   /** Saves or unsaves; asks a signed-out visitor to sign in first. */
   toggleSave: (salonId: string) => Promise<void>;
   /** A conversation with a salon, or with Saloni when `salonId` is null. */

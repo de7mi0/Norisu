@@ -47,6 +47,10 @@ export interface OfferPayload {
   reference?: string;
   hours?: number;
   reason?: string | null;
+  /** A new booking, told to the salon (0033): who booked, and with whom. */
+  customer?: string | null;
+  staff?: Partial<Record<Locale, string>> | null;
+  requested_staff?: boolean;
 }
 
 export interface PushMessage {
@@ -168,6 +172,22 @@ function composeNotice(payload: OfferPayload, lang: Locale): PushMessage | null 
       return ar
         ? out(`أُغلق ${salon}`, `أغلق صالوني صالونك. السبب: ${reason}.`)
         : out(`${salon} has been closed`, `Saloni closed your salon. Reason: ${reason}.`);
+    case 'salon_new_booking': {
+      // To the salon owner. The customer's display name, or "a customer" for
+      // somebody who never gave one — the calendar shows the reference then.
+      const who = (payload.customer ?? '').trim() || (ar ? 'عميل' : 'A customer');
+      const staff = payload.staff?.[lang] ?? payload.staff?.en ?? '';
+      // "with Reem" only when the customer chose her; for "any professional"
+      // the salon assigned whoever was free, and saying so is more useful.
+      const withWhom = staff
+        ? payload.requested_staff
+          ? ar ? ` مع ${staff}` : ` with ${staff}`
+          : ar ? ` (أي مختص — عُيّن: ${staff})` : ` (any stylist — assigned to ${staff})`
+        : '';
+      return ar
+        ? out(`حجز جديد في ${salon}`, `${who} حجز ${what}${withWhom}.${ref}`)
+        : out(`New booking at ${salon}`, `${who} booked ${what}${withWhom}.${ref}`);
+    }
     default:
       return null;
   }
@@ -177,6 +197,7 @@ function composeNotice(payload: OfferPayload, lang: Locale): PushMessage | null 
 export const NOTICE_KINDS = [
   'booking_confirmed', 'booking_moved', 'booking_cancelled', 'booking_reminder',
   'salon_approved', 'salon_live', 'salon_rejected', 'salon_closed',
+  'salon_new_booking',
 ];
 
 export interface EmailMessage {

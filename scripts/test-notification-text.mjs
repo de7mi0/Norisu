@@ -115,6 +115,21 @@ check('approval and going live are told apart',
 const mail = composeEmail(rejected, 'en');
 check('an e-mail escapes text a person wrote', mail.html.includes('&lt;b&gt;CR&lt;/b&gt;') && !mail.html.includes('<b>CR'), mail.html);
 check('an Arabic e-mail is right-to-left', composeEmail(rejected, 'ar').html.includes('dir="rtl"'));
+// 0033: the salon is told when a customer books.
+const newBookingEn = composeMessage({ ...booking, kind: 'salon_new_booking', customer: 'Huda A.',
+  staff: { en: 'Reem S.', ar: 'ريم س.' }, requested_staff: true }, 'en');
+const newBookingAr = composeMessage({ ...booking, kind: 'salon_new_booking', customer: 'Huda A.',
+  staff: { en: 'Reem S.', ar: 'ريم س.' }, requested_staff: false }, 'ar');
+check('the salon is told who booked what, when and with whom',
+      /New booking at Maison Noir/.test(newBookingEn.title) && newBookingEn.body.startsWith('Huda A. booked')
+      && newBookingEn.body.includes('Signature Haircut') && newBookingEn.body.includes('16:30')
+      && newBookingEn.body.includes('with Reem S.') && newBookingEn.body.includes('SL-ABC123'), newBookingEn.body);
+check('in Arabic, saying the salon assigned "any professional" to somebody',
+      /حجز جديد في ميزون نوار/.test(newBookingAr.title) && newBookingAr.body.includes('قص شعر')
+      && newBookingAr.body.includes('ريم س.') && newBookingAr.body.includes('أي مختص')
+      && !/[٠-٩]/.test(newBookingAr.body), newBookingAr.body);
+check('a customer who gave no name is "A customer", not blank or "null"',
+      composeMessage({ ...booking, kind: 'salon_new_booking', customer: null }, 'en').body.startsWith('A customer booked'));
 let threw = false;
 try { composeMessage({ kind: 'something_new', salon: { en: 'X' } }, 'en'); } catch { threw = true; }
 check('a kind with no wording is refused, not sent as a seat offer', threw);
