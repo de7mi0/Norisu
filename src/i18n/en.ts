@@ -103,6 +103,7 @@ export const en = {
   subtotal: 'Subtotal',
   discount: 'Discount',
   vat: 'VAT (15%)',
+  inclVat: 'incl. VAT',
   total: 'Total',
   paymentMethod: 'How you will pay at the salon',
   confirmPay: 'Confirm booking',
@@ -260,6 +261,10 @@ export const en = {
   replySaved: 'Reply saved ✓',
   replyRemove: 'Remove reply',
   waitShort: 'wait',
+  /** Under a time the chosen stylist cannot take but somebody else can. */
+  otherStylistShort: 'other stylist',
+  otherStylistPicked: 'Booked with whichever stylist is free at {time}',
+  otherStylistHint: 'Times marked "other stylist" are free with someone else at the salon.',
   waitlistSheetTitle: 'Join the waitlist',
   waitlistAnyTime: 'Any time that day',
   waitlistAround: 'Around this time',

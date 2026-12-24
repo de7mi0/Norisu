@@ -83,6 +83,13 @@ export interface AppContextValue {
   slotSummary: string;
   /** The times the salon can actually take, for the chosen day and staff. */
   availability: Availability;
+  /**
+   * Times the chosen stylist is busy at but somebody else at the salon is
+   * free. Empty for "any professional", while moving a booking, and offline.
+   */
+  othersFree: ReadonlySet<string>;
+  /** Take one of those times with whoever is free (switches to "any"). */
+  pickSlotWithAnyone: (time: string) => void;
 
   /** The salon the signed-in user owns, if any. Drives the vendor portal. */
   owner: OwnerState;

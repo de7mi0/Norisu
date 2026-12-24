@@ -464,7 +464,11 @@ export function SalonDetail() {
                 ? `${selectedServices.length} خدمة مختارة`
                 : `${selectedServices.length} service${selectedServices.length > 1 ? 's' : ''} selected`}
             </div>
-            <div style={{ font: `700 18px ${font.sans}` }}>{money(totals.total)}</div>
+            {/* VAT included, so this is the figure checkout ends on. It used to
+                leave VAT out and checkout then added 15% — the price
+                "changed" on the last screen. Reported by the owner. */}
+            <div style={{ font: `700 18px ${font.sans}` }}>{money(totals.grandTotal)}</div>
+            <div style={{ font: `500 10px ${font.sans}`, color: color.mutedSoft }}>{t.inclVat}</div>
           </div>
           <button
             type="button"
