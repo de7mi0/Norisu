@@ -21,6 +21,8 @@ export function TimePicker() {
     myWaitlist,
     session,
     salonStaff,
+    othersFree,
+    pickSlotWithAnyone,
   } = useApp();
 
   const loading = availability.source === 'loading';
@@ -31,7 +33,13 @@ export function TimePicker() {
   const noTeam =
     availability.source === 'live' && !salonStaff.some((person) => person.id !== 'any');
   const closed = availability.source === 'closed' || noTeam;
-  const dayIsFull = !loading && !closed && availability.slots.every((slot) => !slot.free);
+  // "Fully booked" means nobody at the salon is free, not just the stylist
+  // chosen — otherwise a busy favourite reads as a full salon.
+  const dayIsFull =
+    !loading &&
+    !closed &&
+    availability.slots.every((slot) => !slot.free && !othersFree.has(slot.time));
+  const anyOtherOnly = availability.slots.some((slot) => !slot.free && othersFree.has(slot.time));
   const slotChosen = state.slotTime != null;
 
   const day = dateAtOffset(state.dateIdx);
@@ -176,7 +184,10 @@ export function TimePicker() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               {availability.slots.map((slot) => {
-                const taken = !slot.free;
+                // Busy for the stylist chosen, free with somebody else: offered,
+                // not sent to the waiting list.
+                const withOther = !slot.free && othersFree.has(slot.time);
+                const taken = !slot.free && !withOther;
                 const active = state.slotTime === slot.time;
                 // A taken time is no longer a dead button: tapping it offers to
                 // put the customer on the waitlist for around then, which is how
@@ -188,11 +199,13 @@ export function TimePicker() {
                     type="button"
                     disabled={taken && !waitlistable}
                     onClick={() =>
-                      waitlistable
-                        ? dispatch({ type: 'openWaitlistSheet', time: slot.time })
-                        : dispatch({ type: 'pickSlot', time: slot.time })
+                      withOther
+                        ? pickSlotWithAnyone(slot.time)
+                        : waitlistable
+                          ? dispatch({ type: 'openWaitlistSheet', time: slot.time })
+                          : dispatch({ type: 'pickSlot', time: slot.time })
                     }
-                    title={waitlistable ? t.joinWaitlist : undefined}
+                    title={waitlistable ? t.joinWaitlist : withOther ? t.otherStylistShort : undefined}
                     aria-pressed={active}
                     className="press"
                     style={{
@@ -220,6 +233,18 @@ export function TimePicker() {
                   >
                     {/* Digits inside Arabic text reorder without this. */}
                     <span className="ltr-run">{slot.time}</span>
+                    {withOther ? (
+                      <span
+                        style={{
+                          display: 'block',
+                          font: `600 8.5px ${font.sans}`,
+                          color: color.mutedSoft,
+                          marginTop: 1,
+                        }}
+                      >
+                        {t.otherStylistShort}
+                      </span>
+                    ) : null}
                     {waitlistable ? (
                       <span
                         aria-hidden="true"
@@ -239,6 +264,12 @@ export function TimePicker() {
             </div>
           )}
         </div>
+
+        {anyOtherOnly && !loading && !closed ? (
+          <p style={{ margin: '12px 24px 0', font: `500 11.5px/1.5 ${font.sans}`, color: color.mutedSoft }}>
+            {t.otherStylistHint}
+          </p>
+        ) : null}
 
         {dayIsFull ? (
           <div

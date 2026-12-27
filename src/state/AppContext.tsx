@@ -438,6 +438,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [availability, setAvailability] = useState<Availability>(() =>
     isSupabaseConfigured ? { slots: [], source: 'loading' } : demoAvailability(),
   );
+  // Which stylist the list above was asked about ('any' is null), so a list
+  // still on screen from the previous choice is never judged as the new one.
+  const [availabilityStaff, setAvailabilityStaff] = useState<string | null>(null);
+  // Times the chosen stylist cannot take but somebody else at the salon can.
+  const [othersFree, setOthersFree] = useState<ReadonlySet<string>>(() => new Set());
 
   // Moving an appointment keeps its original length, which no longer matches
   // whatever is in the cart, so the duration comes from the booking itself.
@@ -482,19 +487,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (state.screen !== 'time') return;
     if (!isSupabaseConfigured || catalogSource !== 'live') {
       setAvailability(demoAvailability(state.dateIdx));
+      setAvailabilityStaff(chosenStaffId);
+      setOthersFree(new Set());
       return;
     }
 
     let cancelled = false;
     setAvailability({ slots: [], source: 'loading' });
-    void loadAvailability({
+    setAvailabilityStaff(chosenStaffId);
+    setOthersFree(new Set());
+    const query = {
       salonId: salon.id,
       day: dateAtOffset(state.dateIdx),
       services: state.reschedule ? [] : selectedServices,
       durationMinutes: bookingMinutes,
-      staffId: chosenStaffId,
       excludeBookingId: state.rescheduleId,
-    }).then((result) => {
+    };
+    // With a particular stylist chosen, also ask whether ANYBODY is free. A
+    // customer who picked Layla and found 16:30 taken was offered only the
+    // waiting list, though the salon's other stylist was free all afternoon —
+    // reported by the owner trying it. Those times are now offered "with
+    // another stylist" instead. Not while moving a booking: that keeps its
+    // own specialist.
+    if (chosenStaffId !== null && !state.reschedule) {
+      void loadAvailability({ ...query, staffId: null }).then((anyone) => {
+        if (cancelled || anyone.source !== 'live') return;
+        setOthersFree(new Set(anyone.slots.filter((slot) => slot.free).map((slot) => slot.time)));
+      });
+    }
+    void loadAvailability({ ...query, staffId: chosenStaffId }).then((result) => {
       if (cancelled) return;
       // A failed live lookup falls back to sample times — but never to the
       // sample week's scripted full day. That script exists for the offline
@@ -519,16 +540,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     state.screen,
   ]);
 
+  // Take a time the chosen stylist is busy at but somebody else is free:
+  // switch to "any professional", which create_booking() turns into whichever
+  // stylist is free then. The toast says so, because the stylist the customer
+  // picked is not the one they will see.
+  const pickSlotWithAnyone = useCallback(
+    (time: string) => {
+      dispatch({ type: 'pickStaff', staffId: 'any' });
+      dispatch({ type: 'pickSlot', time });
+      flash(t.otherStylistPicked.replace('{time}', time));
+    },
+    [flash, t],
+  );
+
   // A time chosen before the list reloaded may no longer be on it — the
   // customer changed staff member, or somebody else took it. Dropping it here
   // stops an unbookable choice being carried into checkout.
   useEffect(() => {
     if (state.slotTime == null || availability.source === 'loading') return;
+    // The list on screen still belongs to the stylist chosen before — the
+    // one just switched away from to take a time somebody else has free.
+    // Judging the new choice against it would drop the time just picked.
+    if (availabilityStaff !== chosenStaffId) return;
     const stillFree = availability.slots.some(
       (slot) => slot.time === state.slotTime && slot.free,
     );
     if (!stillFree) dispatch({ type: 'clearSlot' });
-  }, [availability, state.slotTime]);
+  }, [availability, availabilityStaff, chosenStaffId, state.slotTime]);
 
   // Which salon the signed-in user owns, if any. Remote state, so it lives here
   // rather than in the reducer — same split as the catalogue and the session.
@@ -2009,6 +2047,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     flash(failure ? t.remindRefused : t.remindOn);
   }, [flash, t]);
 
+  // The salon owner's way to be told about new bookings (0033). The customer
+  // side asks for notification permission when joining a waitlist or after
+  // booking — moments an owner never reaches — so without this row an owner's
+  // phone was never registered and the alert had nowhere to go.
+  const enableBookingAlerts = useCallback(async () => {
+    const push = pushState();
+    if (!isPushConfigured || (push !== 'ask' && push !== 'on')) {
+      flash(t.alertsRefused);
+      return;
+    }
+    const failure = await subscribeToPush();
+    flash(failure ? t.alertsRefused : t.alertsOn);
+  }, [flash, t]);
+
   const leaveWaitlist = useCallback(
     async (entryId: string) => {
       const failure = await leaveWaitlistRow(entryId);
@@ -2364,6 +2416,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dateSummary,
       slotSummary,
       availability,
+      othersFree,
+      pickSlotWithAnyone,
       owner,
       vendorDay,
       timeBlocks,
@@ -2430,6 +2484,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleSave,
       remindersOn,
       enableReminders,
+      enableBookingAlerts,
       openSalonChat,
       openInboxThread,
       sendThreadMessage,
@@ -2457,6 +2512,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleSave,
       remindersOn,
       enableReminders,
+      enableBookingAlerts,
       openSalonChat,
       openInboxThread,
       sendThreadMessage,
@@ -2473,6 +2529,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeMySalon,
       slotSummary,
       availability,
+      othersFree,
+      pickSlotWithAnyone,
       owner,
       vendorDay,
       timeBlocks,

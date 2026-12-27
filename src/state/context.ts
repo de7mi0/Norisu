@@ -83,6 +83,13 @@ export interface AppContextValue {
   slotSummary: string;
   /** The times the salon can actually take, for the chosen day and staff. */
   availability: Availability;
+  /**
+   * Times the chosen stylist is busy at but somebody else at the salon is
+   * free. Empty for "any professional", while moving a booking, and offline.
+   */
+  othersFree: ReadonlySet<string>;
+  /** Take one of those times with whoever is free (switches to "any"). */
+  pickSlotWithAnyone: (time: string) => void;
 
   /** The salon the signed-in user owns, if any. Drives the vendor portal. */
   owner: OwnerState;
@@ -230,6 +237,8 @@ export interface AppContextValue {
   remindersOn: boolean;
   /** Asks for notification permission and registers this device. */
   enableReminders: () => Promise<void>;
+  /** The salon owner's "Booking alerts" row: registers this device for push (0033). */
+  enableBookingAlerts: () => Promise<void>;
   /** Saves or unsaves; asks a signed-out visitor to sign in first. */
   toggleSave: (salonId: string) => Promise<void>;
   /** A conversation with a salon, or with Saloni when `salonId` is null. */

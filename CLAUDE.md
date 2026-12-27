@@ -56,8 +56,12 @@ build produces is bundled inside an Android app. Three things genuinely differ a
 isolated to one file: the **hardware back button** (`hooks/useHardwareBack.ts`) — Capacitor's
 default steps through WebView history and this app has none, so without it back closes the app
 from any screen; **safe areas**, because Android 15 forces edge-to-edge for apps targeting
-SDK 35+ and `.viewport` now carries `env(safe-area-inset-*)` padding, which is a no-op wherever
-the insets are zero; and **push**, which a system WebView cannot do, so `isPushSupported()`
+SDK 35+, so every screen sits inside `.safe`, a layer in `.viewport` whose edges are
+`env(safe-area-inset-*)` — a no-op wherever the insets are zero. (The first attempt padded
+`.viewport` and moved nothing: absolutely positioned screens fill the padding box, padding
+included. Found and fixed before the first on-phone check; browser check 26 fakes the insets
+through DevTools and measures. `hooks/useSystemBarStyle.ts` sets the clock's colour to match
+the screen.) And **push**, which a system WebView cannot do, so `isPushSupported()`
 returns false there unless **native push** is switched on. Native push is **built and
 switched on** (`VITE_NATIVE_PUSH=true`, December 2026, after the owner set the secret,
 redeployed the worker and applied 0032): `lib/nativePush.ts` gets a Firebase Cloud Messaging
@@ -105,7 +109,7 @@ scripts/
   build-function-bundle.sh    inlines the worker into one pasteable file
   check-secrets.mjs           fails the build if a secret is committed or in the site
   test-check-secrets.mjs      13 checks that it catches what it claims to
-  browser-tests/              814 Chromium checks in both languages; see its README
+  browser-tests/              890 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
   store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
@@ -240,6 +244,8 @@ supabase/
                                       counted where no browser role can reach
   migrations/0032_native_push_tokens.sql  a phone's FCM token as a device address,
                                       and nothing else under platform android/ios
+  migrations/0033_owner_new_booking_alert.sql  a push to the salon owner when a
+                                      customer books. OFF until switched on
   migrations/0025_conversations.sql   messages: customer ↔ salon, customer ↔ Saloni.
                                       No table access at all; five functions that
                                       decide the caller's side themselves
@@ -253,7 +259,7 @@ supabase/
   seed.sql                    4 demo salons, 11 services, 6 staff, opening hours (verified counts)
   email-templates/magic-link.html  the sign-in e-mail; bilingual, carries {{ .Token }}
   tests/00_local_shim.sql     recreates Supabase's auth schema/roles for local testing
-  tests/01_policy_tests.sql   150 assertions
+  tests/01_policy_tests.sql   151 assertions
   README.md                   Supabase setup, approving a salon, applying a later migration
 docs/whatsapp-waitlist-template.md  the message a customer gets when a seat opens,
                               in both languages, plus how to get it approved by Meta
@@ -476,7 +482,7 @@ functions in 0003–0012 —
 `admin_reject_salon()`, `admin_close_salon()`, `admin_set_commission()` and the owner's
 own `my_salon_review()`, and 0025's conversations — `start_conversation()`,
 `post_message()`, `conversation_messages()`, `my_conversations()` and `staff_inbox()`.
-31 RLS policies (plus four on storage.objects). 150 assertions.
+31 RLS policies (plus four on storage.objects). 151 assertions.
 
 **Row policies are not the whole boundary — column privileges are the other half.** 0002 grants
 `insert, update, delete on all tables to authenticated`, which is column-blind, and a policy sees
@@ -720,6 +726,13 @@ disguises, one of them critical:
     carry no keys, so the 0029 endpoint check could not apply to them; a token's own shape
     (20–500 of `A-Za-z0-9_:-`) is held by constraint instead, so no URL can be smuggled in
     under platform `android`. Assertion 150.
+43. **The salon is told when a customer books, and told nothing it already knows** (0033).
+    A push to the owner's devices with the customer's display name, what, when and with
+    whom — guarantee 9 held, no e-mail or phone. Not for a walk-in the owner typed, not
+    for an owner booking at their own salon. Its own switch,
+    `notification_settings.owner_booking_alerts`, off by default. The owner registers a
+    device from **More → New booking alerts**, because the customer side's permission
+    prompts are moments an owner never reaches. Assertion 151; browser check 28.
 
 **Conventions:**
 - Money is **integer halalas** (`15000` = 150.00 SAR). **Never floats.**
@@ -745,7 +758,7 @@ a Postgres of your own and leaves the starting to you. The server listens on a U
 never on a network port.
 
 It then creates a throwaway database, applies the migrations, runs all
-150 assertions, drops it. Each of 53–150 was checked against a database with its own protection
+151 assertions, drops it. Each of 53–151 was checked against a database with its own protection
 removed, and each fails there — a security assertion that cannot fail is worse than none. `tests/00_local_shim.sql` recreates the `auth` schema, `auth.uid()` and the
 `anon`/`authenticated` roles so policies are exercised exactly as in production. **That shim is
 never applied to Supabase.** After changing anything in `migrations/`, re-run `scripts/build-setup-sql.sh`.
@@ -822,6 +835,7 @@ failure means the key is already public and must be replaced in Supabase, not ju
 | **Photos** | **Real, both sides.** A salon owner uploads from the vendor Gallery: resized, orientation applied, and **EXIF stripped** so a phone photo's GPS coordinates never leave the device, into the `salon-photos` bucket and indexed in `salon_media`. The customer now sees them — the home screen's featured card, every salon card, the salon page's header strip, checkout, chat and the booking list. **A salon with no photographs keeps its placeholder tile**, which is a design rather than a gap. |
 | **Saved salons and sharing** | **Real.** The ♡ on a salon page saves to the account (0027), so the list follows the customer to another phone; Profile → Saved salons lists them. It used to be forgotten on refresh and listed nowhere. Share hands over `?salon=<id>`, which opens that salon's page; it used to say "Link copied" and copy nothing. Assertion 138. |
 | **Confirmations, reminders, salon decisions** | **Built, switched off** (0028, `notification_settings.notices_enabled`) until the worker is redeployed. A customer is told by push — and by e-mail once `'email'` is in `channels` — when a booking is confirmed, moved or cancelled by the salon, and reminded 24 and 2 hours before; a device registered later catches up its reminders. An owner is told when Saloni approves, publishes, turns down (with the reason) or closes their salon. Not told, deliberately: a walk-in, a customer about their own cancellation, an owner about closing their own salon. **E-mail needs a domain of their own** — Resend will not send as gmail.com — so it is unexercised. The confirmation screen offers "Remind me" only when `reminders_on()` says reminders are really being sent. Assertions 139–141. |
+| **New booking → salon owner** | **Built, switched off** (0033, `notification_settings.owner_booking_alerts`) until the worker is redeployed. A customer's booking pushes "New booking at …" to the owner with the name, services, time and stylist. The owner turns it on for a phone from **More → New booking alerts**. Not for walk-ins or the owner's own bookings. Assertion 151. |
 | **Finding a salon** | **Real.** A search field at the top of Explore, matching the salon's **name** in both languages — and folding Arabic so `ورده` finds `وردة`. It filters the catalogue already in memory rather than querying, so it works on the sample data too. **Names only, deliberately**: district, tags and category were matched in the first version and deliberately removed, and service names are not searched at all. |
 | **Writing a review** | **Real.** A past booking the salon marked completed offers "Write a review"; a visit not yet completed says why it cannot be reviewed yet. Final once posted. The salon page reads them through `public_reviews()` (0024) with a first name and initial. **A salon that never marks visits complete never gets reviewed** — that is the policy working, and the thing to watch. |
 | **Cities and location** | **Real.** Explore chooses a city (27, both languages, remembered on the device); a salon lists every city it serves and may give a Google Maps link or its pinned position (0023). "Call" and "Directions" use the salon's own number and location and are hidden when it gave none. |
@@ -1274,10 +1288,10 @@ the code before them.
 
 ## 12. Working conventions
 
-- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (150 assertions);
-  UI changes with `scripts/browser-tests/` (814 checks, both languages), and the words a
+- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (151 assertions);
+  UI changes with `scripts/browser-tests/` (890 checks, both languages), and the words a
   notification carries with `node --experimental-strip-types scripts/test-notification-text.mjs`
-  (33 checks, both languages). Do not report something as
+  (36 checks, both languages). Do not report something as
   working because the code looks right.
 - **A security assertion that cannot fail is worse than none.** Every assertion from 53 onward was
   run against a database with its own protection removed, and each fails there. Do the same for

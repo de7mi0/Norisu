@@ -103,6 +103,7 @@ export const en = {
   subtotal: 'Subtotal',
   discount: 'Discount',
   vat: 'VAT (15%)',
+  inclVat: 'incl. VAT',
   total: 'Total',
   paymentMethod: 'How you will pay at the salon',
   confirmPay: 'Confirm booking',
@@ -116,6 +117,10 @@ export const en = {
   remindHint: 'We send a notification the day before and 2 hours before.',
   remindOn: 'Reminders are on ✓',
   remindRefused: 'Notifications are off for Saloni on this device, so we can’t remind you here.',
+  /** The salon owner's "Booking alerts" row (0033). */
+  alertsTitle: 'New booking alerts',
+  alertsOn: 'This device will be told about new bookings ✓',
+  alertsRefused: 'Notifications are off for Saloni on this device. Allow them in the phone’s settings to get booking alerts.',
   viewBookings: 'View my bookings',
   backHome: 'Back to home',
 
@@ -260,6 +265,10 @@ export const en = {
   replySaved: 'Reply saved ✓',
   replyRemove: 'Remove reply',
   waitShort: 'wait',
+  /** Under a time the chosen stylist cannot take but somebody else can. */
+  otherStylistShort: 'other stylist',
+  otherStylistPicked: 'Booked with whichever stylist is free at {time}',
+  otherStylistHint: 'Times marked "other stylist" are free with someone else at the salon.',
   waitlistSheetTitle: 'Join the waitlist',
   waitlistAnyTime: 'Any time that day',
   waitlistAround: 'Around this time',

@@ -12,6 +12,7 @@ import {
   UserIcon,
 } from './components/icons';
 import { useDragScroll } from './hooks/useDragScroll';
+import { useSystemBarStyle } from './hooks/useSystemBarStyle';
 import { useHardwareBack } from './hooks/useHardwareBack';
 import { AppProvider } from './state/AppContext';
 import { useApp } from './state/context';
@@ -338,6 +339,12 @@ function AppShell() {
   // name in state rather than WebView history for Capacitor to step through.
   useHardwareBack(state, dispatch);
 
+  // Only the opening chooser is dark; every other screen starts light at the
+  // top and the bottom. Decides the colour of the strips under the phone's
+  // status and navigation bars, and of the icons drawn on them.
+  const tone = state.mode === null ? 'dark' : 'light';
+  useSystemBarStyle(tone);
+
   // Keep the document in step with the in-app language for assistive tech.
   useEffect(() => {
     document.documentElement.lang = state.lang;
@@ -345,7 +352,7 @@ function AppShell() {
   }, [dir, state.lang]);
 
   return (
-    <PhoneFrame dir={dir} lang={state.lang}>
+    <PhoneFrame dir={dir} lang={state.lang} tone={tone}>
       <CurrentScreen />
       <Navigation />
       <Overlays />

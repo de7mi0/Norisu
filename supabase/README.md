@@ -502,7 +502,8 @@ select
   bool_or(p.proname = 'enqueue_notice')              as "0028 notices",
   bool_or(p.proname = 'salon_time_off')              as "0029 third audit",
   bool_or(p.proname = 'my_salon_id')                 as "0030 ids, registration, names",
-  bool_or(p.proname = 'review_sign_in_allowed')      as "0031 reviewer sign-in lock"
+  bool_or(p.proname = 'review_sign_in_allowed')      as "0031 reviewer sign-in lock",
+  bool_or(p.proname = 'enqueue_owner_booking_alert') as "0033 salon booking alerts"
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public';
@@ -532,6 +533,41 @@ adds the cities a salon serves and its map link; until it is applied, salon
 registration and Business details cannot save, and the owner's portal cannot
 load. 0024 is what shows a salon's real reviews to customers. Run 0023 first,
 then 0024, each pasted on its own — the steps are the same as above.
+
+### 0033 — tell the salon when a customer books
+
+A customer books and the salon owner's phone gets a notification: who booked
+(their display name), what, when, with which stylist, and the reference. Not for
+a walk-in the owner typed in, and not for an owner booking at their own salon.
+Assertion 151. It is **off until you switch it on**, and the order matters:
+
+1. **Apply the migration.** SQL Editor → **+ New query** → paste the whole of
+   `supabase/migrations/0033_owner_new_booking_alert.sql` → **Run**.
+   `Success. No rows returned` is right. Nothing changes yet.
+2. **Redeploy the worker**, so it knows the words for this message: Edge
+   Functions → `send-notifications` → **Code** → select all, delete, paste the
+   whole of `supabase/functions/send-notifications/bundled.ts` → **Deploy**.
+3. **Switch it on.** SQL Editor → **+ New query**:
+
+   ```sql
+   update notification_settings set owner_booking_alerts = true;
+   ```
+
+4. **Check it.** The owner needs notifications allowed on their phone: in the
+   Android app, the app asks the first time it needs to; on the web, join a
+   waitlist once and allow. Then book at that salon from a different account.
+   Within a minute the owner's phone should show "New booking at …". If not:
+
+   ```sql
+   select status, error, created_at from notifications
+   where template = 'salon_new_booking' order by created_at desc limit 5;
+   ```
+
+   No row at all means the owner has no registered device (or the switch is
+   off). A row with an error names what went wrong.
+
+This switch is separate from `notices_enabled` (0028, the customer's own
+confirmations and reminders), so either can be on without the other.
 
 ### 0030 — reviewer ids, one salon per account, name length
 

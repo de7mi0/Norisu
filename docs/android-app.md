@@ -98,14 +98,30 @@ switcher, with its own icon.
 ### What to check on that first run
 
 These are the things I could not test from here, in the order they are likely
-to be wrong:
+to be wrong. **The first one was found wrong before it reached your phone** —
+see the note under it — so if your phone shows the old build, fetch the latest
+code and run `npm run android` again first.
 
-- **The top of the screen.** Android 15 forces apps to draw under the status
-  bar. There is CSS that should push content clear of it, written from the
-  specification rather than from seeing it. If headings sit under the clock,
-  that is the thing to fix.
-- **The back button.** From a salon page it should go back one screen; from the
-  home screen it should send the app to the background. If a single press
+- **The top and bottom of the screen.** Android 15 makes apps draw under the
+  status bar (the clock) and the navigation bar (the gesture line or the three
+  buttons). Look at:
+  - the opening screen, the customer home screen, a salon's page and the salon
+    owner's screen: nothing should sit under the clock — the back arrow, the
+    EN/ع switch and the first heading all start below it;
+  - the tab bar at the bottom of the customer side: fully above the gesture
+    line or the buttons, with none of it hidden;
+  - the clock itself: readable everywhere — light on the dark opening screen,
+    dark on every other screen. Try it with the phone in dark mode as well.
+
+  *Note:* the first version of this did nothing at all. It put the gap on the
+  frame around the screens, but every screen is pinned to that frame's edges,
+  gap included, so nothing moved. Fixed on 7 December 2026 and now checked in a
+  browser that pretends to have a 40-pixel status bar
+  (`scripts/browser-tests/26-safe-area.mjs`) — but a browser pretending is not
+  a phone, so this is still the first thing to look at.
+- **The back button.** From a salon page it should go back one screen. From
+  the home screen it should go to the opening screen (customer / salon owner),
+  and from there it should send the app to the background. If a single press
   closes the app from anywhere, the hook is not firing.
 - **Arabic.** Switch language and check the layout still flips.
 - **Signing in.** The passcode e-mail should arrive and work exactly as on the

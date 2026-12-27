@@ -29,6 +29,18 @@ const config: CapacitorConfig = {
     backgroundColor: '#1c1913',
   },
   plugins: {
+    // The status and navigation bars. Capacitor 8 makes the WebView
+    // edge-to-edge and reports the real safe-area insets, which `.safe` in
+    // global.css keeps every screen inside. `cover` says up front what
+    // index.html's viewport tag will say anyway, so the first frame is not laid
+    // out once without the insets and then jumped. `DARK` means light icons,
+    // for the dark splash and opening screen; `useSystemBarStyle` changes it as
+    // the app moves between dark and light screens.
+    SystemBars: {
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+      style: 'DARK',
+    },
     // Native push (src/lib/nativePush.ts). On an iPhone a notification that
     // arrives while the app is open is shown as a banner too, as it would be on
     // the lock screen — a freed seat must not go unseen because the customer
