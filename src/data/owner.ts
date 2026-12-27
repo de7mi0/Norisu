@@ -104,6 +104,16 @@ export interface SalonReview {
   reason: string | null;
 }
 
+/**
+ * Where entering the salon side lands. Registration is for an account with no
+ * salon yet; an owner whose salon exists goes to their day — unless Saloni
+ * turned it down, because Business details is where the reason is and where
+ * it is put right.
+ */
+export function landsOnDashboard(owner: OwnerState): boolean {
+  return owner.status === 'live' && owner.salon !== null && !owner.salon.review?.rejectedAt;
+}
+
 /** The salon this account closed: enough to say what happened, and no more. */
 export interface ClosedSalon {
   name: string;

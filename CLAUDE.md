@@ -109,7 +109,7 @@ scripts/
   build-function-bundle.sh    inlines the worker into one pasteable file
   check-secrets.mjs           fails the build if a secret is committed or in the site
   test-check-secrets.mjs      13 checks that it catches what it claims to
-  browser-tests/              890 Chromium checks in both languages; see its README
+  browser-tests/              912 Chromium checks in both languages; see its README
   run-browser-tests.sh        builds, serves and runs them — all, or one CI shard
   test-review-sign-in.mjs     who the reviewers' sign-in lets in (27 checks)
   store-screenshots.mjs       the store screenshots, both languages, both stores' sizes
@@ -246,6 +246,8 @@ supabase/
                                       and nothing else under platform android/ios
   migrations/0033_owner_new_booking_alert.sql  a push to the salon owner when a
                                       customer books. OFF until switched on
+  migrations/0034_auto_complete_visits.sql  a visit completes itself at its end;
+                                      a 48-hour no-show correction for those
   migrations/0025_conversations.sql   messages: customer ↔ salon, customer ↔ Saloni.
                                       No table access at all; five functions that
                                       decide the caller's side themselves
@@ -259,7 +261,7 @@ supabase/
   seed.sql                    4 demo salons, 11 services, 6 staff, opening hours (verified counts)
   email-templates/magic-link.html  the sign-in e-mail; bilingual, carries {{ .Token }}
   tests/00_local_shim.sql     recreates Supabase's auth schema/roles for local testing
-  tests/01_policy_tests.sql   151 assertions
+  tests/01_policy_tests.sql   152 assertions
   README.md                   Supabase setup, approving a salon, applying a later migration
 docs/whatsapp-waitlist-template.md  the message a customer gets when a seat opens,
                               in both languages, plus how to get it approved by Meta
@@ -482,7 +484,7 @@ functions in 0003–0012 —
 `admin_reject_salon()`, `admin_close_salon()`, `admin_set_commission()` and the owner's
 own `my_salon_review()`, and 0025's conversations — `start_conversation()`,
 `post_message()`, `conversation_messages()`, `my_conversations()` and `staff_inbox()`.
-31 RLS policies (plus four on storage.objects). 151 assertions.
+31 RLS policies (plus four on storage.objects). 152 assertions.
 
 **Row policies are not the whole boundary — column privileges are the other half.** 0002 grants
 `insert, update, delete on all tables to authenticated`, which is column-blind, and a policy sees
@@ -733,6 +735,16 @@ disguises, one of them critical:
     `notification_settings.owner_booking_alerts`, off by default. The owner registers a
     device from **More → New booking alerts**, because the customer side's permission
     prompts are moments an owner never reaches. Assertion 151; browser check 28.
+44. **A visit completes itself when it is over, and only the database can do it** (0034).
+    `complete_finished_bookings()` completes the caller's own finished visits (their
+    bookings, their salon's), or everybody's with no JWT, for a pg_cron job; `salon_day()`
+    runs it first, and the customer's booking list calls it before reading. It stamps
+    `auto_completed_at`, which is in no browser grant, and the status rule lets a row
+    reach `completed` that way only. **Guarantee 36 is narrowed, not dropped**: an owner may
+    turn an *automatically* completed visit into a no-show within 48 hours of its end
+    while it has no review, because nothing automatic can know who stayed away. A visit
+    the owner completed by hand, a reviewed one, or an older one is still final.
+    Assertion 152 (and 57, which catches a customer completing their own).
 
 **Conventions:**
 - Money is **integer halalas** (`15000` = 150.00 SAR). **Never floats.**
@@ -758,7 +770,7 @@ a Postgres of your own and leaves the starting to you. The server listens on a U
 never on a network port.
 
 It then creates a throwaway database, applies the migrations, runs all
-151 assertions, drops it. Each of 53–151 was checked against a database with its own protection
+152 assertions, drops it. Each of 53–152 was checked against a database with its own protection
 removed, and each fails there — a security assertion that cannot fail is worse than none. `tests/00_local_shim.sql` recreates the `auth` schema, `auth.uid()` and the
 `anon`/`authenticated` roles so policies are exercised exactly as in production. **That shim is
 never applied to Supabase.** After changing anything in `migrations/`, re-run `scripts/build-setup-sql.sh`.
@@ -836,11 +848,15 @@ failure means the key is already public and must be replaced in Supabase, not ju
 | **Saved salons and sharing** | **Real.** The ♡ on a salon page saves to the account (0027), so the list follows the customer to another phone; Profile → Saved salons lists them. It used to be forgotten on refresh and listed nowhere. Share hands over `?salon=<id>`, which opens that salon's page; it used to say "Link copied" and copy nothing. Assertion 138. |
 | **Confirmations, reminders, salon decisions** | **Built, switched off** (0028, `notification_settings.notices_enabled`) until the worker is redeployed. A customer is told by push — and by e-mail once `'email'` is in `channels` — when a booking is confirmed, moved or cancelled by the salon, and reminded 24 and 2 hours before; a device registered later catches up its reminders. An owner is told when Saloni approves, publishes, turns down (with the reason) or closes their salon. Not told, deliberately: a walk-in, a customer about their own cancellation, an owner about closing their own salon. **E-mail needs a domain of their own** — Resend will not send as gmail.com — so it is unexercised. The confirmation screen offers "Remind me" only when `reminders_on()` says reminders are really being sent. Assertions 139–141. |
 | **New booking → salon owner** | **Built, switched off** (0033, `notification_settings.owner_booking_alerts`) until the worker is redeployed. A customer's booking pushes "New booking at …" to the owner with the name, services, time and stylist. The owner turns it on for a phone from **More → New booking alerts**. Not for walk-ins or the owner's own bookings. Assertion 151. |
+| **Visits completing themselves** | **Real** (0034). A visit still pending, confirmed or in progress at its end time becomes completed, so it can be reviewed and is counted. The owner can still record a no-show on one of those for 48 hours. Runs whenever the owner's day or a customer's list is read; a pg_cron job (`supabase/README.md`, 0034) makes it run with nobody looking. |
+| **Keeping screens current** | **Polling, not realtime.** `hooks/useLiveRefresh.ts` re-reads the owner's day, waitlist, salon and reviews, and the customer's bookings, waitlist and the catalogue (ratings included), every 30–120 seconds while the app is in front, and at once when it comes back (tab shown, window focused, phone app resumed). A failed re-read keeps what is shown. Before this, nothing anybody else did appeared until a restart. |
+| **Which side opens** | **Remembered.** A signed-in device opens on the side it last used (`saloni.mode` in localStorage); signing out forgets it. An owner with a salon lands on the dashboard, with **Salon settings** there and **Business profile** on More; registration is for an account with no salon, or one Saloni turned down, which lands on Business details where the reason is. |
 | **Finding a salon** | **Real.** A search field at the top of Explore, matching the salon's **name** in both languages — and folding Arabic so `ورده` finds `وردة`. It filters the catalogue already in memory rather than querying, so it works on the sample data too. **Names only, deliberately**: district, tags and category were matched in the first version and deliberately removed, and service names are not searched at all. |
 | **Writing a review** | **Real.** A past booking the salon marked completed offers "Write a review"; a visit not yet completed says why it cannot be reviewed yet. Final once posted. The salon page reads them through `public_reviews()` (0024) with a first name and initial. **A salon that never marks visits complete never gets reviewed** — that is the policy working, and the thing to watch. |
 | **Cities and location** | **Real.** Explore chooses a city (27, both languages, remembered on the device); a salon lists every city it serves and may give a Google Maps link or its pinned position (0023). "Call" and "Directions" use the salon's own number and location and are hidden when it gave none. |
 | **Framing a photograph** | **Real.** Drag, zoom and a Wide/Square/Original shape before upload; only the framed pixels are drawn on the canvas that strips EXIF. |
 | **Open now** | **Real.** The salon page says "Open now · until 23:00" or "Closed now · opens tomorrow at 10:00" from the salon's own `working_hours`, in Riyadh time (`lib/hours.ts`). It said "Open now · until 11:00 PM" and "Private rooms" for every salon until an audit found it; hours that fail to load are not guessed at. Explore's list is headed "Salons", not "Near you" — the app does not know where anybody is. |
+| **Prices shown with VAT** | **Every customer-facing price includes VAT** (`withVat()` in `data/services.ts`): the service list, struck prices, "from" on the cards, the running total and checkout, which lists VAT-inclusive lines and then the VAT they contain. Display only: salons still enter prices **before VAT** (the editor says so and shows the customer's figure) and `create_booking()` adds it as before. VAT is now computed to the halala on screen too; it used to be rounded to whole riyals (SAR 150 showed 173 and was booked at 172.50). |
 | **Availability** | **Real.** Times come from `working_hours`, the chosen services' length and the bookings already made, via `available_slots()`. Taken times are shown greyed rather than hidden. Falls back to the sample grid with no backend. |
 
 ---
@@ -1288,8 +1304,8 @@ the code before them.
 
 ## 12. Working conventions
 
-- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (151 assertions);
-  UI changes with `scripts/browser-tests/` (890 checks, both languages), and the words a
+- **Verify, don't assume.** DB changes are proven with `./scripts/test-db.sh` (152 assertions);
+  UI changes with `scripts/browser-tests/` (912 checks, both languages), and the words a
   notification carries with `node --experimental-strip-types scripts/test-notification-text.mjs`
   (36 checks, both languages). Do not report something as
   working because the code looks right.

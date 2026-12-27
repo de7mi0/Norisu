@@ -1,6 +1,6 @@
 # Browser checks
 
-890 checks that drive the built app in real Chromium, in **both languages**, against a
+912 checks that drive the built app in real Chromium, in **both languages**, against a
 fake Supabase. They exist because `CLAUDE.md` §12 says UI changes are driven in a
 browser before being called done — and because several real bugs in this project were
 found here rather than by reading the code: an action bar that scrolled over the slot
@@ -36,6 +36,7 @@ scrambled inside Arabic text.
 | `26-safe-area.mjs` | The phone app's status bar and navigation bar: with insets faked through DevTools (`Emulation.setSafeAreaInsetsOverride`) so `env(safe-area-inset-*)` takes real values, the top controls move down and the tab bar up by exactly the inset, the strip under the clock matches the screen, and with no insets nothing moves. The code before it fails 8 of 15 |
 | `27-other-stylist.mjs` | A time the chosen stylist is busy but a colleague is free: shown as "other stylist" rather than as a waiting list, tapping it books "any professional", and the salon page's total includes VAT. The code before it showed the waiting list |
 | `28-owner-alerts.mjs` | The salon owner's **New booking alerts** row on More: present for an owner, says whether this device allows notifications, and tapping it registers the device — or, when blocked, says how to allow them and registers nothing |
+| `29-after-phone-test.mjs` | What the owner found on a phone: an owner with a salon lands on the dashboard and its **Salon settings** button, a signed-in device skips the chooser until signing out, a booking made meanwhile appears when the app comes back to the front, an auto-completed visit offers a no-show, prices include VAT (SAR 150 → 172.50), and the score follows the reviews. Every other check calls `forgetSideOnEveryPage()` (offline.mjs) so it still starts on the chooser |
 | `15-search.mjs` | Finding a salon by name on Explore, the Arabic folding that decides whether the field feels like it works, and that a district or a tag is **not** matched |
 
 `11-commission.mjs` has three checks worth more than the rest, and none of them is about

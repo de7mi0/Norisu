@@ -123,6 +123,28 @@ export function Dashboard() {
           <div>
             <div style={{ font: `500 12px ${font.sans}`, color: '#cfc7b4' }}>{t.goodMorning}</div>
             <div style={{ font: `600 24px ${font.serif}`, marginTop: 2 }}>{salonName}</div>
+            {owner.salon ? (
+              // Everything registration asked for — names, cities, contact,
+              // location, the registration number — is edited here, on the
+              // same screen. Also on More as "Business profile".
+              <button
+                type="button"
+                className="press"
+                onClick={() => dispatch({ type: 'goOnboarding', from: 'chooser' })}
+                style={{
+                  marginTop: 8,
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(207,199,180,0.45)',
+                  background: 'transparent',
+                  color: color.goldSoft,
+                  font: `600 12px ${font.sans}`,
+                  cursor: 'pointer',
+                }}
+              >
+                {isArabic ? 'إعدادات الصالون ←' : 'Salon settings →'}
+              </button>
+            ) : null}
           </div>
           {/* The language switch, where the owner looks first. It replaced a
               decorative avatar circle that stood for nobody. */}

@@ -15,7 +15,7 @@
 // between them — dark on the opening chooser, light everywhere else — and
 // that with no insets (every browser) nothing moves at all.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -28,6 +28,7 @@ const BOTTOM = 30; // three-button navigation is ~48dp; gesture line ~24
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+forgetSideOnEveryPage(browser);
 
 async function open(insets) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });

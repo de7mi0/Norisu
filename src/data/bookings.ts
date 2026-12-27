@@ -278,8 +278,15 @@ function mapBooking(row: JoinedBooking, index: number): Booking {
  * own rows, so there is no user filter here — asking for somebody else's would
  * simply return nothing.
  */
-export async function loadMyBookings(): Promise<Booking[]> {
+export async function loadMyBookings(): Promise<Booking[] | null> {
   if (!supabase) return [];
+  // A visit whose end has passed is completed first (0034), so the list says
+  // so and the review button is offered. Before that migration the function
+  // does not exist; the list loads exactly as it did.
+  await supabase.rpc('complete_finished_bookings').then(
+    () => undefined,
+    () => undefined,
+  );
   const { data, error } = await supabase
     .from('bookings')
     .select(
@@ -291,7 +298,9 @@ export async function loadMyBookings(): Promise<Booking[]> {
     .order('starts_at', { ascending: false })
     .returns<JoinedBooking[]>();
 
-  if (error || !data) return [];
+  // Null, not an empty list, so a failed re-read keeps what is on screen
+  // rather than telling somebody all their bookings are gone.
+  if (error || !data) return null;
   return data.map(mapBooking);
 }
 

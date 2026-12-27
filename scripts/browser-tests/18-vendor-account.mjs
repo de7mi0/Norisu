@@ -8,12 +8,13 @@
 // customer side to change account — which is the whole of testing a
 // conversation between a customer account and a salon account.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 const BASE = process.env.BASE || BASE;
 const REF='nicdmspejrvruszlwhvm', USER='44444444-4444-4444-4444-444444444444';
 const session={access_token:'stub',refresh_token:'stub',token_type:'bearer',expires_in:360000,expires_at:Math.floor(Date.now()/1000)+360000,user:{id:USER,aud:'authenticated',role:'authenticated',email:'owner@kingdom.test',phone:'',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'}};
 const ok=(r,b)=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(b)});
 const b=await chromium.launch({executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: OFFLINE_ARGS});
+forgetSideOnEveryPage(b);
 let fails=0; const check=(n,v)=>{console.log((v?'PASS ':'FAIL ')+n); if(!v)fails++;};
 for (const [ar, signed] of [[false,true],[true,true],[false,false],[true,false]]) {
  const p=await b.newPage({viewport:{width:420,height:900}});
@@ -29,7 +30,7 @@ for (const [ar, signed] of [[false,true],[true,true],[false,false],[true,false]]
  await p.goto(BASE,{waitUntil:'networkidle'});
  if(ar){await p.getByRole('button',{name:'العربية'}).click();await p.waitForTimeout(300);}
  await p.getByRole('button',{name:/I own a salon|أملك صالون/i}).first().click();await p.waitForTimeout(900);
- if (signed) { await p.getByRole('button',{name:/^(Back|رجوع)$/}).first().click();await p.waitForTimeout(1000); }
+ if (signed) { const back = p.getByRole('button', { name: /^(Back|رجوع)$/ }).first(); if (await back.isVisible().catch(() => false)) await back.click();await p.waitForTimeout(1000); }
  const more = p.getByRole('button',{name:/More|المزيد/i}).last();
  if (await more.count()) { await more.click(); } else { await p.evaluate(()=>0); }
  await p.waitForTimeout(600);
@@ -83,7 +84,10 @@ for (const [role, ar] of [['admin', false], ['admin', true], ['vendor', false], 
   }
   await p.getByRole('button', { name: /I own a salon|أملك صالون/i }).first().click();
   await p.waitForTimeout(900);
-  await p.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = p.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await p.waitForTimeout(1000);
   await p.getByRole('button', { name: /More|المزيد/i }).last().click();
   await p.waitForTimeout(600);

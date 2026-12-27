@@ -503,7 +503,8 @@ select
   bool_or(p.proname = 'salon_time_off')              as "0029 third audit",
   bool_or(p.proname = 'my_salon_id')                 as "0030 ids, registration, names",
   bool_or(p.proname = 'review_sign_in_allowed')      as "0031 reviewer sign-in lock",
-  bool_or(p.proname = 'enqueue_owner_booking_alert') as "0033 salon booking alerts"
+  bool_or(p.proname = 'enqueue_owner_booking_alert') as "0033 salon booking alerts",
+  bool_or(p.proname = 'complete_finished_bookings')  as "0034 visits complete themselves"
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public';
@@ -533,6 +534,32 @@ adds the cities a salon serves and its map link; until it is applied, salon
 registration and Business details cannot save, and the owner's portal cannot
 load. 0024 is what shows a salon's real reviews to customers. Run 0023 first,
 then 0024, each pasted on its own — the steps are the same as above.
+
+### 0034 — a visit completes itself when it is over
+
+An appointment still showing as pending, confirmed or in progress when its end time
+has passed now becomes **completed** on its own. So the customer can review it and it
+counts in the commission statement, without the salon tapping "Complete". If the
+customer never came, the owner can still change an automatically completed visit to
+**no-show** for 48 hours, as long as nobody has reviewed it. Assertion 152.
+
+1. **Apply the migration.** SQL Editor → **+ New query** → paste the whole of
+   `supabase/migrations/0034_auto_complete_visits.sql` → **Run**. It works straight
+   away: the owner's calendar and the customer's booking list complete what is over
+   each time they are opened.
+2. **Optional, so nobody has to open the app:** run it every five minutes. SQL Editor →
+   **+ New query**:
+
+   ```sql
+   select cron.schedule('saloni-complete-visits', '*/5 * * * *',
+                        'select public.complete_finished_bookings()');
+   ```
+
+   If it says `schema "cron" does not exist`, turn on the **pg_cron** extension first
+   (Database → Extensions → search `pg_cron` → enable) and run it again.
+
+The app can be updated before or after this migration: until it is applied the app
+simply skips the step.
 
 ### 0033 — tell the salon when a customer books
 

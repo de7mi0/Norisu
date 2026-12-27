@@ -4163,6 +4163,8 @@ begin
       'my_conversations', 'staff_inbox',
       -- 0028: a single flag, so the app offers reminders only when they are sent.
       'reminders_on',
+      -- 0034: completes the caller's own finished visits; takes no arguments.
+      'complete_finished_bookings',
       -- Called by row policies, which are evaluated as the querying role.
       'is_admin', 'is_salon_owner', 'salon_is_public',
       -- Trigger functions used to be listed here. 0022 removed every grant on
@@ -8403,6 +8405,158 @@ begin
 
   update notification_settings set owner_booking_alerts = false;
   raise notice 'PASS 151: the salon is told when a customer books, and not otherwise';
+end
+$$;
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- 152. A visit completes itself when it is over (0034) — and only then, only
+--      by the function, and an automatic one can be called a no-show for 48
+--      hours, while nobody has reviewed it.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  owner_id constant uuid := 'c1520000-0000-0000-0000-000000000001';
+  cust     constant uuid := 'c1520000-0000-0000-0000-000000000002';
+  other    constant uuid := 'c1520000-0000-0000-0000-000000000003';
+  salon    constant uuid := 'c1520000-0000-0000-0000-0000000000a1';
+  stylist  constant uuid := 'c1520000-0000-0000-0000-0000000000b1';
+  done1    constant uuid := 'c1520000-0000-0000-0000-0000000000d1';
+  done2    constant uuid := 'c1520000-0000-0000-0000-0000000000d2';
+  ahead    constant uuid := 'c1520000-0000-0000-0000-0000000000d3';
+  manual   constant uuid := 'c1520000-0000-0000-0000-0000000000d4';
+  old_one  constant uuid := 'c1520000-0000-0000-0000-0000000000d5';
+  rival    constant uuid := 'c1520000-0000-0000-0000-0000000000d6';
+  st       booking_status;
+  n        integer;
+begin
+  perform auth.login_as(null);
+  insert into auth.users (id, email) values
+    (owner_id, 'owner152@example.com'), (cust, 'cust152@example.com'), (other, 'other152@example.com');
+  insert into salons (id, owner_id, slug, name_en, name_ar, is_verified, is_published, cr_number)
+  values (salon, owner_id, 'auto-152', 'Auto Salon', 'صالون ١٥٢', true, true, '1010152152');
+  insert into staff (id, salon_id, name_en, name_ar) values (stylist, salon, 'S', 'س');
+  -- Written as the dashboard would (no JWT), in the past and the future.
+  insert into bookings (id, reference, customer_id, salon_id, staff_id, starts_at, ends_at, status,
+                        subtotal_halalas, total_halalas) values
+    (done1, 'SL-A1520001', cust, salon, stylist, now() - interval '3 hours', now() - interval '2 hours', 'confirmed', 10000, 11500),
+    (done2, 'SL-A1520002', cust, salon, stylist, now() - interval '6 hours', now() - interval '5 hours', 'in_progress', 10000, 11500),
+    (ahead, 'SL-A1520003', cust, salon, stylist, now() + interval '1 day', now() + interval '1 day 1 hour', 'confirmed', 10000, 11500),
+    (manual, 'SL-A1520004', cust, salon, stylist, now() - interval '9 hours', now() - interval '8 hours', 'completed', 10000, 11500),
+    (old_one, 'SL-A1520005', cust, salon, stylist, now() - interval '4 days', now() - interval '4 days' + interval '1 hour', 'confirmed', 10000, 11500);
+
+  -- A customer cannot complete their own booking by writing the status.
+  perform auth.login_as(cust);
+  set local role authenticated;
+  begin
+    update bookings set status = 'completed' where id = done1;
+    raise exception 'FAIL 152a: a customer marked their own booking completed';
+  exception when insufficient_privilege then null;
+  end;
+  -- Nor fake the automatic stamp, which is in no grant.
+  begin
+    update bookings set auto_completed_at = now(), status = 'completed' where id = done1;
+    raise exception 'FAIL 152b: a customer wrote auto_completed_at';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
+  -- Somebody unrelated completes nothing of this salon's.
+  perform auth.login_as(other);
+  set local role authenticated;
+  select complete_finished_bookings() into n;
+  reset role;
+  if n <> 0 or (select status from bookings where id = done1) <> 'confirmed' then
+    raise exception 'FAIL 152c: an unrelated account completed % of somebody else''s visits', n;
+  end if;
+
+  -- The customer's own call completes their finished visits, not the future one.
+  perform auth.login_as(cust);
+  set local role authenticated;
+  select complete_finished_bookings() into n;
+  reset role;
+  if n <> 3 then
+    raise exception 'FAIL 152d: % visits completed, expected the three that are over', n;
+  end if;
+  if exists (select 1 from bookings where id in (done1, done2, old_one)
+              and (status <> 'completed' or auto_completed_at is null)) then
+    raise exception 'FAIL 152e: a finished visit was not completed and stamped';
+  end if;
+  if (select status from bookings where id = ahead) <> 'confirmed' then
+    raise exception 'FAIL 152f: a visit still to come was completed';
+  end if;
+
+  -- The owner's day completes too, and says which were automatic.
+  perform auth.login_as(null);
+  update bookings set status = 'confirmed', auto_completed_at = null where id = done1;
+  perform auth.login_as(owner_id);
+  set local role authenticated;
+  if not exists (select 1 from salon_day(salon, ((now() - interval '2 hours') at time zone 'Asia/Riyadh')::date)
+                  where booking_id = done1 and status = 'completed' and auto_completed) then
+    raise exception 'FAIL 152g: reading the owner''s day did not complete a finished visit';
+  end if;
+
+  -- An automatic completion can be a no-show, soon after...
+  update bookings set status = 'no_show' where id = done1;
+  select status into st from bookings where id = done1;
+  if st <> 'no_show' then
+    raise exception 'FAIL 152h: the owner could not call an automatic completion a no-show';
+  end if;
+  -- ...but not one the owner completed by hand (0029 still holds)...
+  begin
+    update bookings set status = 'no_show' where id = manual;
+    raise exception 'FAIL 152i: a hand-completed visit was turned into a no-show';
+  exception when insufficient_privilege then null;
+  end;
+  -- ...nor after 48 hours...
+  begin
+    update bookings set status = 'no_show' where id = old_one;
+    raise exception 'FAIL 152j: a visit completed four days ago was turned into a no-show';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  -- ...nor once it has been reviewed.
+  insert into reviews (booking_id, salon_id, customer_id, rating, body)
+  values (done2, salon, cust, 5, 'Lovely');
+  perform auth.login_as(owner_id);
+  set local role authenticated;
+  begin
+    update bookings set status = 'no_show' where id = done2;
+    raise exception 'FAIL 152k: a reviewed visit was turned into a no-show';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
+  -- A rival owner's call completes nothing here.
+  insert into bookings (id, reference, customer_id, salon_id, staff_id, starts_at, ends_at, status,
+                        subtotal_halalas, total_halalas)
+  values (rival, 'SL-A1520006', other, salon, stylist, now() - interval '12 hours', now() - interval '11 hours',
+          'confirmed', 10000, 11500);
+  perform auth.login_as('c1390000-0000-0000-0000-000000000001');
+  set local role authenticated;
+  perform complete_finished_bookings();
+  reset role;
+  if (select status from bookings where id = rival) <> 'confirmed' then
+    raise exception 'FAIL 152l: another salon''s owner completed this salon''s visit';
+  end if;
+
+  -- With no JWT (the scheduled job) everybody's are completed.
+  perform auth.login_as(null);
+  perform complete_finished_bookings();
+  if (select status from bookings where id = rival) <> 'completed' then
+    raise exception 'FAIL 152m: the scheduled sweep left a finished visit open';
+  end if;
+
+  -- Nobody signed out can run it.
+  set local role anon;
+  begin
+    perform complete_finished_bookings();
+    raise exception 'FAIL 152n: an anonymous visitor ran the sweep';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
+  raise notice 'PASS 152: a visit completes itself when it is over, and the owner keeps the no-show';
 end
 $$;
 reset role;

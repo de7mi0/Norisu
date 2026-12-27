@@ -12,7 +12,7 @@
 //   * booking sometimes showed every time as taken — two causes, one a salon
 //     with no team and one a reschedule that asked about the wrong stylist
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -26,6 +26,8 @@ const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+
+forgetSideOnEveryPage(browser);
 
 async function start(page, arabic, who = /I'm a customer|أنا عميل/i) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -116,7 +118,10 @@ for (const arabic of [false, true]) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });
   await start(page, arabic, /I own a salon|أملك صالون/i);
   // The owner's way in lands on registration; the sample portal is behind it.
-  await page.getByRole('button', { name: arabic ? 'رجوع' : 'Back' }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: arabic ? 'رجوع' : 'Back' }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: arabic ? /الخدمات/ : /Services/ }).first().click();
   await page.waitForTimeout(500);

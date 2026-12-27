@@ -14,7 +14,7 @@
 // those cases is checked here, because every one of them is a search box that
 // looks broken to the person using it.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -24,6 +24,8 @@ const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+
+forgetSideOnEveryPage(browser);
 
 // No Supabase stub at all: with nothing reachable the app falls back to the
 // bundled sample catalogue, which is exactly the surface being searched.

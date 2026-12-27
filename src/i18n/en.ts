@@ -104,6 +104,7 @@ export const en = {
   discount: 'Discount',
   vat: 'VAT (15%)',
   inclVat: 'incl. VAT',
+  vatIncluded: 'Includes VAT (15%)',
   total: 'Total',
   paymentMethod: 'How you will pay at the salon',
   confirmPay: 'Confirm booking',
@@ -251,6 +252,7 @@ export const en = {
   apptStart: 'Start — in the chair',
   apptComplete: 'Mark completed',
   apptNoShow: 'Mark no-show',
+  apptAutoNote: 'Completed automatically when it ended. If the customer did not come, you can mark a no-show for 48 hours.',
   apptCancel: 'Cancel this appointment',
   apptReassign: 'Move to another specialist',
   apptClose: 'Close',
@@ -680,7 +682,7 @@ export const en = {
   legalCookieIntroB:
     'Saloni sets no cookies and uses no advertising, analytics or tracking of any kind, so there is nothing to accept or refuse. It keeps a few things on your own device, only because the app cannot work without them:',
   legalCookieL:
-    'Your sign-in, so you are still signed in when you reopen the app. Signing out removes it.\nThe city you chose on Explore, so you do not have to choose it on every visit.\nIf you allow notifications, the browser’s own record that you did. It is kept by the browser, not by Saloni.',
+    'Your sign-in, so you are still signed in when you reopen the app. Signing out removes it.\nThe city you chose on Explore, so you do not have to choose it on every visit.\nWhile you are signed in, whether you last used Saloni as a customer or as a salon, so the app opens there. Signing out removes it.\nIf you allow notifications, the browser’s own record that you did. It is kept by the browser, not by Saloni.',
   legalCookieClearH:
     'Removing it',
   legalCookieClearB:

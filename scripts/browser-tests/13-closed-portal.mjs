@@ -16,7 +16,7 @@
 // These check the sentence, because the sentence is the whole fix. They are
 // confirmed to fail against the code before 0020.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -76,13 +76,18 @@ const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : '
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
+forgetSideOnEveryPage(browser);
+
 async function toPortalHub(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   if (arabic) { await page.getByRole('button', { name: 'العربية' }).click(); await page.waitForTimeout(300); }
   await page.getByRole('button', { name: /I own a salon|أملك صالون/i }).first().click();
   await page.waitForTimeout(1000);
   // Business details first; its back arrow reaches the dashboard.
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^More$|^المزيد$/ }).last().click();
   await page.waitForTimeout(900);

@@ -5,7 +5,8 @@ import { PinIcon } from '../../components/icons';
 import { SheetModal } from '../../components/SheetModal';
 import { CITIES, cityLabel, servesCity } from '../../data/cities';
 import { CATEGORIES, matchesCategory } from '../../data/salons';
-import { salonTags } from '../../i18n';
+import { withVat } from '../../data/services';
+import { formatMoney, salonTags } from '../../i18n';
 import { searchSalons } from '../../lib/search';
 import { SEARCH_MAX_LENGTH } from '../../state/appReducer';
 import { useApp } from '../../state/context';
@@ -448,7 +449,9 @@ export function Home() {
               </span>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <span style={{ font: `600 11px ${font.sans}`, color: color.goldLink }}>
-                  {isArabic ? `من ${salon.priceFrom} ر.س` : `from SAR ${salon.priceFrom}`}
+                  {isArabic
+                    ? `من ${formatMoney(withVat(salon.priceFrom), 'ar')}`
+                    : `from ${formatMoney(withVat(salon.priceFrom), 'en')}`}
                 </span>
                 {salon.discount > 0 ? (
                   <span

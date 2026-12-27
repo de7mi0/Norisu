@@ -1,4 +1,5 @@
 import { LangToggle } from '../../components/LangToggle';
+import { landsOnDashboard } from '../../data/owner';
 import { useApp } from '../../state/context';
 import type { Mode } from '../../types';
 import { accountLabel } from '../../state/account';
@@ -6,7 +7,7 @@ import { color, font } from '../../theme';
 
 /** Entry screen: enter as a customer, or as a salon owner. */
 export function Chooser() {
-  const { t, arrow, dispatch, session, isArabic } = useApp();
+  const { t, arrow, dispatch, session, isArabic, owner } = useApp();
   const signedIn = session.status === 'signedIn';
   /**
    * Saloni's own back office, offered only to an account whose profile says
@@ -117,7 +118,13 @@ export function Chooser() {
           <button
             key={option.key}
             type="button"
-            onClick={() => dispatch({ type: 'pickMode', mode: option.key })}
+            onClick={() =>
+              dispatch({
+                type: 'pickMode',
+                mode: option.key,
+                ownsSalon: landsOnDashboard(owner),
+              })
+            }
             className="press"
             style={{
               borderRadius: 18,

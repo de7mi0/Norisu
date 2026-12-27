@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -254,6 +254,8 @@ function check(name, ok, detail = '') {
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
+forgetSideOnEveryPage(browser);
+
 async function open(mutate) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });
   await install(page);
@@ -267,7 +269,10 @@ async function toVendor(page) {
   await page.waitForTimeout(900);
   // Entering the portal lands on Business details; its back arrow is the way
   // through to the dashboard for an owner who already has a salon.
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1200);
 }
 

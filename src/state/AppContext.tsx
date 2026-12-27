@@ -30,6 +30,7 @@ import {
   type Thread,
 } from '../data/conversations';
 import { useSession } from './useSession';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { demoCatalog, loadCatalog, type Catalog } from '../data/repository';
 import {
   cancelBooking as cancelBookingRow,
@@ -63,6 +64,7 @@ import {
   type SalonDraft,
   type ServiceDraft,
   type StaffDraft,
+  landsOnDashboard,
 } from '../data/owner';
 import { INITIAL_BOOKINGS, PAST_BOOKINGS } from '../data/reviews';
 import {
@@ -128,7 +130,7 @@ import {
   totalMinutes,
   type Availability,
 } from '../data/availability';
-import { VAT_RATE, priceNow } from '../data/services';
+import { VAT_RATE, priceNow, withVat } from '../data/services';
 import { ANY_PROFESSIONAL } from '../data/staff';
 import { CITIES } from '../data/cities';
 import {
@@ -137,7 +139,7 @@ import {
   type PublicReviews,
   type ReviewFailure,
 } from '../data/customerReviews';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { LOAD_TIMEOUT_MS, isSupabaseConfigured } from '../lib/supabase';
 import type { CropRect } from '../lib/images';
 import {
   CODE_LENGTH,
@@ -151,6 +153,17 @@ import { dayLabel, dictionaryFor, formatMoney } from '../i18n';
 import type { Booking, CustomerScreen, Lang } from '../types';
 
 const CITY_STORAGE_KEY = 'saloni.city';
+const MODE_STORAGE_KEY = 'saloni.mode';
+
+/** The side of the app this device last used while signed in, if any. */
+function storedMode(): 'customer' | 'vendor' | 'admin' | null {
+  try {
+    const value = window.localStorage.getItem(MODE_STORAGE_KEY);
+    return value === 'customer' || value === 'vendor' || value === 'admin' ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The city chosen on an earlier visit, if it is still one the app lists. */
 function storedCity(): string | null {
@@ -194,6 +207,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isSupabaseConfigured ? 'loading' : 'demo',
   );
   const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  // A quiet re-read for later: the ratings, prices, photographs and salons
+  // that changed since the app opened. A failure keeps what is shown.
+  const reloadCatalog = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const loaded = await loadCatalog();
+      if (loaded.salons.length === 0) return;
+      setCatalog(loaded);
+      setCatalogSource('live');
+    } catch {
+      // Still the last good copy; the next re-read may succeed.
+    }
+  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -282,8 +309,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const totals = useMemo(() => {
     const subtotal = selectedServices.reduce((sum, service) => sum + service.price, 0);
     const total = selectedServices.reduce((sum, service) => sum + priceNow(service), 0);
-    const vat = Math.round(total * VAT_RATE);
-    return { subtotal, total, savings: subtotal - total, vat, grandTotal: total + vat };
+    // To the halala, as create_booking() computes it: VAT used to be rounded
+    // to whole riyals here, so SAR 150 showed as 173 and was booked at 172.50.
+    const vat = Math.round(total * VAT_RATE * 100) / 100;
+    const grandTotal = Math.round((total + vat) * 100) / 100;
+    // The two figures checkout lists, VAT included like every other price.
+    const subtotalInclVat = withVat(subtotal);
+    const savingsInclVat = Math.round((subtotalInclVat - grandTotal) * 100) / 100;
+    return { subtotal, total, savings: subtotal - total, vat, grandTotal, subtotalInclVat, savingsInclVat };
   }, [selectedServices]);
 
   const staffMember = useMemo(
@@ -334,7 +367,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !userId) return;
     setBookingsLoading(true);
     const rows = await loadMyBookings();
-    setSavedBookings(rows);
+    if (rows) setSavedBookings(rows);
     setBookingsLoading(false);
   }, [userId]);
 
@@ -597,6 +630,81 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [session.status, userId]);
+
+  // An owner who signs in on the registration screen goes to their own day once
+  // their salon is known. Only on the way from "loading": a salon that has
+  // just been created on that screen stays there, because the screen goes on
+  // to say it is waiting for review.
+  const previousOwnerStatus = useRef(owner.status);
+  useEffect(() => {
+    const before = previousOwnerStatus.current;
+    previousOwnerStatus.current = owner.status;
+    if (
+      before === 'loading' &&
+      landsOnDashboard(owner) &&
+      state.mode === 'vendor' &&
+      state.screen === 'v_onboard' &&
+      state.obBack === 'chooser'
+    ) {
+      dispatch({ type: 'go', screen: 'v_dash' });
+    }
+  }, [owner, state.mode, state.screen, state.obBack]);
+
+  // The opening chooser is for somebody who has not said which side they are
+  // on. Once signed in, the side they last used opens directly next time;
+  // signing out forgets it. "Back to start" still reaches the chooser.
+  const modeRestored = useRef(false);
+  const [modePending, setModePending] = useState(() => storedMode() !== null);
+  useEffect(() => {
+    if (modeRestored.current) return;
+    const settle = () => {
+      modeRestored.current = true;
+      setModePending(false);
+    };
+    if (session.status === 'loading') return;
+    const saved = storedMode();
+    // A link (?claim, ?salon, ?legal) already chose, or nothing was saved.
+    if (state.mode !== null || session.status !== 'signedIn' || saved === null) {
+      settle();
+      return;
+    }
+    if (saved === 'vendor') {
+      if (owner.status === 'loading') return;
+      dispatch({
+        type: 'pickMode',
+        mode: 'vendor',
+        ownsSalon: landsOnDashboard(owner),
+      });
+    } else if (saved === 'admin') {
+      if (!session.profile) return;
+      dispatch({ type: 'pickMode', mode: session.profile.role === 'admin' ? 'admin' : 'customer' });
+    } else {
+      dispatch({ type: 'pickMode', mode: 'customer' });
+    }
+    settle();
+  }, [session.status, session.profile, owner, state.mode]);
+  // The profile can fail to load; an administrator is not kept waiting on a
+  // blank screen for it.
+  useEffect(() => {
+    if (!modePending) return;
+    const timer = window.setTimeout(() => {
+      if (!modeRestored.current) {
+        modeRestored.current = true;
+        setModePending(false);
+      }
+    }, LOAD_TIMEOUT_MS + 1000);
+    return () => window.clearTimeout(timer);
+  }, [modePending]);
+  useEffect(() => {
+    try {
+      if (session.status === 'signedOut') window.localStorage.removeItem(MODE_STORAGE_KEY);
+      else if (session.status === 'signedIn' && state.mode !== null && modeRestored.current) {
+        window.localStorage.setItem(MODE_STORAGE_KEY, state.mode);
+      }
+    } catch {
+      // Not remembered; the chooser shows next time, as before.
+    }
+  }, [session.status, state.mode, modePending]);
 
   /**
    * Stores the name the customer gave, and closes the sheet only once it is
@@ -1987,6 +2095,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSalonWaitlist(await loadSalonWaitlist(ownedSalonId));
   }, [ownedSalonId]);
 
+  // ---------------------------------------------------------------------------
+  // Keeping screens current. There is no realtime channel, so what somebody
+  // else did — a customer booking, the salon confirming, a new review — used to
+  // appear only after a restart. Each of these re-reads while the app is in
+  // front of the person and again the moment it comes back; a failed re-read
+  // keeps what is already shown rather than blanking it.
+  // ---------------------------------------------------------------------------
+  const inCustomerMode = state.mode === 'customer';
+  const inVendorMode = state.mode === 'vendor';
+
+  const quietMyWaitlist = useCallback(async () => {
+    if (!isSupabaseConfigured || !userId) return;
+    const next = await loadMyWaitlist();
+    if (next.source === 'live') setMyWaitlist(next);
+  }, [userId]);
+  const quietSalonWaitlist = useCallback(async () => {
+    if (!ownedSalonId) return;
+    const next = await loadSalonWaitlist(ownedSalonId);
+    if (next.source === 'live') setSalonWaitlist(next);
+  }, [ownedSalonId]);
+  const quietVendorDay = useCallback(async () => {
+    if (!ownedSalonId || vendorDayOffset == null) return;
+    const next = await loadVendorDay(ownedSalonId, dateAtOffset(vendorDayOffset));
+    if (next.source === 'live') setVendorDay(next);
+  }, [ownedSalonId, vendorDayOffset]);
+  const quietOwner = useCallback(async () => {
+    if (!isSupabaseConfigured || !userId) return;
+    const next = await loadMySalon(userId);
+    if (next.status !== 'error') setOwner(next);
+  }, [userId]);
+  const quietVendorReviews = useCallback(async () => {
+    if (!ownedSalonId) return;
+    const next = await loadSalonReviews(ownedSalonId);
+    if (next.source === 'live') setVendorReviews(next);
+  }, [ownedSalonId]);
+
+  useLiveRefresh(reloadCatalog, 90_000, isSupabaseConfigured && inCustomerMode);
+  useLiveRefresh(refreshBookings, 30_000, inCustomerMode && Boolean(userId));
+  useLiveRefresh(quietMyWaitlist, 30_000, inCustomerMode && Boolean(userId));
+  useLiveRefresh(quietVendorDay, 30_000, inVendorMode && Boolean(ownedSalonId));
+  useLiveRefresh(quietSalonWaitlist, 30_000, inVendorMode && Boolean(ownedSalonId));
+  useLiveRefresh(quietOwner, 120_000, inVendorMode && Boolean(userId));
+  useLiveRefresh(
+    quietVendorReviews,
+    60_000,
+    inVendorMode && Boolean(ownedSalonId) && state.screen === 'v_reviews',
+  );
+
   /** Puts the customer in the queue for a day, or a window within it. */
   const joinWaitlist = useCallback(
     async (request: WaitlistRequest) => {
@@ -2345,6 +2501,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [catalogSource, salon.id, state.screen]);
 
+  // The score beside the salon's name came from the catalogue read when the
+  // app opened, so it lagged behind the reviews themselves — "New" on the salon
+  // page while the Reviews screen listed stars. Whenever the reviews are read,
+  // the salon's score and count follow them. public_reviews() returns the
+  // published ones, which is what salon_ratings averages too.
+  useEffect(() => {
+    if (publicReviews.source !== 'live') return;
+    const list = publicReviews.reviews;
+    const count = list.length;
+    const average = count
+      ? Math.round((list.reduce((sum, review) => sum + review.rating, 0) / count) * 10) / 10
+      : null;
+    setCatalog((previous) => {
+      const current = previous.salons.find((s) => s.id === salon.id);
+      if (!current || (current.rating === average && current.reviews === count)) return previous;
+      return {
+        ...previous,
+        salons: previous.salons.map((s) =>
+          s.id === salon.id ? { ...s, rating: average, reviews: count } : s,
+        ),
+      };
+    });
+  }, [publicReviews, salon.id]);
+
   const submitReview = useCallback(
     async (booking: Booking, rating: number, body: string): Promise<boolean> => {
       if (!booking.id || !booking.salonId) return false;
@@ -2379,10 +2559,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       dispatch({ type: 'closeReview' });
       await refreshBookings();
+      // The new review counts in the salon's score straight away.
+      void reloadCatalog();
       flash(isArabic ? 'شكرًا — نُشر تقييمك' : 'Thank you — your review is posted');
       return true;
     },
-    [flash, isArabic, refreshBookings, userId],
+    [flash, isArabic, refreshBookings, reloadCatalog, userId],
   );
 
   const openConversation = useCallback(
@@ -2419,6 +2601,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       othersFree,
       pickSlotWithAnyone,
       owner,
+      modePending,
       vendorDay,
       timeBlocks,
       blockTime,
@@ -2532,6 +2715,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       othersFree,
       pickSlotWithAnyone,
       owner,
+      modePending,
       vendorDay,
       timeBlocks,
       blockTime,

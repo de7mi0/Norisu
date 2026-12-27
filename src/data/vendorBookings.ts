@@ -61,6 +61,10 @@ export interface SalonAppointment {
   services: string[];
   servicesAr: string[];
   totalHalalas: number;
+  /** Completed automatically when it ended (0034), so a no-show can still be recorded. */
+  autoCompleted: boolean;
+  /** When it ends, as an instant — the no-show window runs 48 hours from here. */
+  endsAt: string;
 }
 
 export interface SalonStats {
@@ -307,6 +311,8 @@ function mapAppointment(row: SalonDayRow): SalonAppointment {
     services: row.services_en ?? [],
     servicesAr: row.services_ar ?? [],
     totalHalalas: row.total_halalas,
+    autoCompleted: row.auto_completed === true,
+    endsAt: row.ends_at,
   };
 }
 
