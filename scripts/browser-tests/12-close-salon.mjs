@@ -16,7 +16,7 @@
 // What closing actually DOES to the rows is assertions 116-118's business, not
 // these: a stub agrees to anything.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -86,6 +86,8 @@ const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : '
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
+forgetSideOnEveryPage(browser);
+
 // Entering the vendor portal lands on Business details, which is where closing
 // lives — so a reviewer looking for it does not have to go anywhere.
 async function toBusinessDetails(page, arabic) {
@@ -93,6 +95,12 @@ async function toBusinessDetails(page, arabic) {
   if (arabic) { await page.getByRole('button', { name: 'العربية' }).click(); await page.waitForTimeout(300); }
   await page.getByRole('button', { name: /I own a salon|أملك صالون/i }).first().click();
   await page.waitForTimeout(1100);
+  // An owner now lands on the dashboard; closing lives in Business details.
+  const settings = page.getByRole('button', { name: /Salon settings|إعدادات الصالون/ }).first();
+  if (await settings.isVisible().catch(() => false)) {
+    await settings.click();
+    await page.waitForTimeout(700);
+  }
 }
 
 for (const arabic of [false, true]) {

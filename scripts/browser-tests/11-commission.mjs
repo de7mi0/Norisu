@@ -16,7 +16,7 @@
 // What is actually owed is assertions 112-115's business, not these: a stub
 // agrees to anything.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -87,6 +87,8 @@ const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : '
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
+forgetSideOnEveryPage(browser);
+
 async function toEarnings(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   if (arabic) { await page.getByRole('button', { name: 'العربية' }).click(); await page.waitForTimeout(300); }
@@ -94,7 +96,10 @@ async function toEarnings(page, arabic) {
   await page.waitForTimeout(900);
   // Entering the portal lands on Business details; its back arrow is the way
   // through to the dashboard for an owner who already has a salon.
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^More$|^المزيد$/ }).last().click();
   await page.waitForTimeout(800);
@@ -212,7 +217,10 @@ for (const arabic of [false, true]) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /I own a salon/i }).first().click();
   await page.waitForTimeout(900);
-  await page.getByRole('button', { name: /^Back$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^Back$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1000);
   await page.getByRole('button', { name: /^More$/ }).last().click();
   await page.waitForTimeout(700);

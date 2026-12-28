@@ -20,7 +20,7 @@
 // The stub agrees to anything, so who may read or write what is for
 // assertions 131-136 to prove. These prove the app asks the right thing.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -105,6 +105,8 @@ const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : '
 const text = async (page) => (await page.locator('body').innerText()).replace(/\n/g, ' ');
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+
+forgetSideOnEveryPage(browser);
 
 async function open(arabic, mode = /I'm a customer|أنا عميل/i) {
   const page = await browser.newPage({ viewport: { width: 500, height: 900 } });
@@ -298,7 +300,10 @@ for (const arabic of [false, true]) {
   Object.assign(db, { role: 'vendor', owns: true, signedIn: true, calls: [], threadFails: false });
   const page = await open(arabic, /I own a salon|أملك صالون/i);
   // The portal opens on Business details; back is the way to the dashboard.
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /More|المزيد/i }).last().click();
   await page.waitForTimeout(700);

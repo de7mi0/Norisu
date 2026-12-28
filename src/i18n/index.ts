@@ -12,7 +12,11 @@ export function dictionaryFor(lang: Lang): Dictionary {
 
 /** Prices render as "SAR 150" in English and "150 ر.س" in Arabic. */
 export function formatMoney(amount: number, lang: Lang): string {
-  return lang === 'ar' ? `${amount} ر.س` : `SAR ${amount}`;
+  // Whole riyals as before; halalas only when there are some, always two of
+  // them ("172.50", never "172.5"). Prices include VAT, which makes halalas
+  // ordinary.
+  const figure = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  return lang === 'ar' ? `${figure} ر.س` : `SAR ${figure}`;
 }
 
 const TAG_TRANSLATIONS: Record<string, string> = {

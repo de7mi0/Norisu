@@ -10,7 +10,7 @@
 // says what the device really allows, and that tapping it registers the device.
 // Whether the database then queues the alert is assertion 151's business.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const BASE = process.env.BASE || 'http://localhost:4173/';
@@ -92,12 +92,17 @@ const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : '
 
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
 
+forgetSideOnEveryPage(browser);
+
 async function toMore(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   if (arabic) { await page.getByRole('button', { name: 'العربية' }).click(); await page.waitForTimeout(300); }
   await page.getByRole('button', { name: /I own a salon|أملك صالون/i }).first().click();
   await page.waitForTimeout(900);
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^More$|^المزيد$/ }).last().click();
   await page.waitForTimeout(800);

@@ -12,3 +12,25 @@
 // any DNS lookup — so a test that stubs Supabase still sees its stub, and one
 // that does not sees "unreachable", wherever it runs.
 export const OFFLINE_ARGS = ['--host-resolver-rules=MAP *.supabase.co ~NOTFOUND'];
+
+// Every check also starts on the opening chooser, as the app did before it
+// learned to remember the side a signed-in person last used (29-after-phone-test
+// covers that). Without this, a check that reloads and expects the chooser
+// would find itself already inside one side. Called once on the browser: every
+// page it opens forgets the remembered side on each load.
+export function forgetSideOnEveryPage(browser) {
+  const forget = () => { try { window.localStorage.removeItem('saloni.mode'); } catch { /* none */ } };
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const ctx = await newContext(...args);
+    await ctx.addInitScript(forget);
+    return ctx;
+  };
+  browser.newPage = async (...args) => {
+    const ctx = await browser.newContext(...args);
+    const page = await ctx.newPage();
+    // Closing the page closes the context it came with, as newPage's does.
+    page.on('close', () => { void ctx.close(); });
+    return page;
+  };
+}

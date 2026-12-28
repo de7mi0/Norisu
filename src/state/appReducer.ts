@@ -363,7 +363,7 @@ const BACK_MAP: Partial<Record<Screen, Screen>> = {
 
 export type Action =
   | { type: 'setLang'; lang: Lang }
-  | { type: 'pickMode'; mode: Mode }
+  | { type: 'pickMode'; mode: Mode; ownsSalon?: boolean }
   | { type: 'goStart' }
   | { type: 'openAdminSalon'; salonId: string }
   | { type: 'openAdminReason'; kind: 'reject' | 'close' }
@@ -499,6 +499,9 @@ export function appReducer(state: AppState, action: Action): AppState {
       if (action.mode === 'admin') {
         return { ...state, mode: 'admin', screen: 'a_queue', adminSalonId: null };
       }
+      // An owner who already has a salon goes to their day. Registration is
+      // for the first visit only; afterwards it is "Business profile" on More.
+      if (action.ownsSalon) return { ...state, mode: 'vendor', screen: 'v_dash', obBack: 'chooser' };
       return { ...state, mode: 'vendor', screen: 'v_onboard', obBack: 'chooser' };
 
     case 'openAdminSalon':

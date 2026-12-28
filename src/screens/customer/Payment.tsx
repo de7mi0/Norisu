@@ -2,7 +2,7 @@ import { PayMark } from '../../components/PayMark';
 import { Photo } from '../../components/Photo';
 import { BottomBar, Screen, ScreenHeader } from '../../components/Screen';
 import { PAY_METHODS } from '../../data/payments';
-import { priceNow } from '../../data/services';
+import { priceNow, withVat } from '../../data/services';
 import { useApp } from '../../state/context';
 import { color, font } from '../../theme';
 
@@ -84,7 +84,7 @@ export function Payment() {
             {selectedServices.map((service) => (
               <div key={service.id} style={{ ...summaryRow, font: `500 12.5px ${font.sans}` }}>
                 <span style={{ color: color.inkSoft }}>{isArabic ? service.ar : service.name}</span>
-                <span style={{ fontWeight: 600 }}>{money(priceNow(service))}</span>
+                <span style={{ fontWeight: 600 }}>{money(withVat(priceNow(service)))}</span>
               </div>
             ))}
           </div>
@@ -99,18 +99,18 @@ export function Payment() {
             font: `500 12.5px ${font.sans}`,
           }}
         >
+          {/* Every price on the way here included VAT, so the lines do too
+              and add up to the total; the VAT inside it is stated after. */}
           <div style={{ ...summaryRow, color: color.muted }}>
             <span>{t.subtotal}</span>
-            <span>{money(totals.subtotal)}</span>
+            <span>{money(totals.subtotalInclVat)}</span>
           </div>
-          <div style={{ ...summaryRow, color: color.success }}>
-            <span>{t.discount}</span>
-            <span>− {money(totals.savings)}</span>
-          </div>
-          <div style={{ ...summaryRow, color: color.muted }}>
-            <span>{t.vat}</span>
-            <span>{money(totals.vat)}</span>
-          </div>
+          {totals.savingsInclVat > 0 ? (
+            <div style={{ ...summaryRow, color: color.success }}>
+              <span>{t.discount}</span>
+              <span>− {money(totals.savingsInclVat)}</span>
+            </div>
+          ) : null}
           <div
             style={{
               ...summaryRow,
@@ -123,6 +123,10 @@ export function Payment() {
           >
             <span>{t.total}</span>
             <span>{money(totals.grandTotal)}</span>
+          </div>
+          <div style={{ ...summaryRow, color: color.muted, font: `500 11.5px ${font.sans}` }}>
+            <span>{t.vatIncluded}</span>
+            <span>{money(totals.vat)}</span>
           </div>
         </div>
 

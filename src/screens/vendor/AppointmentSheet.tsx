@@ -29,6 +29,21 @@ function nextStatuses(status: AppointmentStatus): AppointmentStatus[] {
   }
 }
 
+/**
+ * A visit the app completed by itself at its end time cannot know whether the
+ * customer came, so for 48 hours the owner can still record a no-show (0034).
+ * The database decides in the end — it also refuses once the visit is reviewed.
+ */
+function movesFor(appointment: { status: AppointmentStatus; autoCompleted: boolean; endsAt: string }) {
+  if (appointment.status === 'completed') {
+    const ended = Date.parse(appointment.endsAt);
+    return appointment.autoCompleted && Date.now() < ended + 48 * 3600 * 1000
+      ? (['no_show'] as AppointmentStatus[])
+      : [];
+  }
+  return nextStatuses(appointment.status);
+}
+
 function actionLabel(status: AppointmentStatus, t: Dictionary): string {
   switch (status) {
     case 'confirmed':
@@ -54,7 +69,7 @@ export function AppointmentSheet() {
   if (!appointment) return null;
 
   const close = () => dispatch({ type: 'closeAppointment' });
-  const moves = nextStatuses(appointment.status);
+  const moves = movesFor(appointment);
   const team = owner.salon?.staff.filter((person) => person.isActive) ?? [];
 
   return (
@@ -67,6 +82,12 @@ export function AppointmentSheet() {
       onSave={close}
     >
       <Summary appointment={appointment} isArabic={isArabic} t={t} />
+
+      {appointment.autoCompleted && appointment.status === 'completed' ? (
+        <p style={{ font: `500 12.5px/1.5 ${font.sans}`, color: color.inkSoft, margin: '0 0 14px' }}>
+          {t.apptAutoNote}
+        </p>
+      ) : null}
 
       {moves.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>

@@ -95,8 +95,11 @@ const ADMIN_SCREENS: Record<AdminScreen, () => React.ReactElement> = {
 };
 
 function CurrentScreen() {
-  const { state } = useApp();
+  const { state, modePending } = useApp();
 
+  // A remembered side is being restored: an empty screen in the chooser's
+  // colour rather than the chooser itself flashing past.
+  if (state.mode === null && modePending) return <div aria-busy="true" style={{ position: 'absolute', inset: 0 }} />;
   if (state.mode === null) return <Chooser />;
 
   if (state.mode === 'customer') {

@@ -33,3 +33,13 @@ export const VAT_RATE = 0.15;
 export function priceNow(service: Pick<Service, 'price' | 'discount'>): number {
   return service.discount ? Math.round(service.price * (1 - service.discount / 100)) : service.price;
 }
+
+/**
+ * A price as the customer pays it, VAT included, to the halala. Salons enter
+ * their prices before VAT and the booking adds it (create_booking, 0008); the
+ * customer is shown this figure everywhere instead, so the price on the salon
+ * page is the price at checkout. Display only — nothing is stored from it.
+ */
+export function withVat(sar: number): number {
+  return Math.round(sar * (1 + VAT_RATE) * 100) / 100;
+}

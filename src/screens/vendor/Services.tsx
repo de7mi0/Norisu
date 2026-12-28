@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SampleDataNotice } from '../../components/SampleDataNotice';
 import { Screen } from '../../components/Screen';
 import { SheetField, SheetModal } from '../../components/SheetModal';
-import { priceNow } from '../../data/services';
+import { priceNow, withVat } from '../../data/services';
 import { VENDOR_SERVICES } from '../../data/vendor';
 import { localizeUnits } from '../../i18n';
 import { useApp } from '../../state/context';
@@ -279,7 +279,7 @@ export function Services() {
           />
           <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
             <SheetField
-              label={isArabic ? 'السعر (ر.س)' : 'Price (SAR)'}
+              label={isArabic ? 'السعر قبل الضريبة (ر.س)' : 'Price before VAT (SAR)'}
               value={draft.price ? String(draft.price) : ''}
               onChange={(value) =>
                 setDraft((d) => ({ ...d, price: Number.parseInt(value, 10) || 0 }))
@@ -299,6 +299,15 @@ export function Services() {
               style={{ flex: 1, minWidth: 0 }}
             />
           </div>
+          {draft.price ? (
+            // Customers see every price with VAT included, so the owner sees
+            // that figure too before saving.
+            <div style={{ font: `500 11.5px ${font.sans}`, color: color.inkSoft, margin: '-4px 0 10px' }}>
+              {isArabic
+                ? `يراه العملاء ${money(withVat(draft.price))} شاملاً الضريبة`
+                : `Customers see ${money(withVat(draft.price))} including VAT`}
+            </div>
+          ) : null}
           <SheetField
             label={isArabic ? 'الخصم (%)' : 'Discount (%)'}
             value={draft.discountPercent ? String(draft.discountPercent) : ''}

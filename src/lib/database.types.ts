@@ -152,6 +152,8 @@ export interface SalonDayRow {
   services_en: string[] | null;
   services_ar: string[] | null;
   total_halalas: number;
+  /** Completed by itself at its end time (0034). Absent before that migration. */
+  auto_completed?: boolean;
 }
 
 /** The single row of salon_stats(). */

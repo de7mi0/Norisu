@@ -3,7 +3,7 @@ import { Photo } from '../../components/Photo';
 import { BottomBar, Screen } from '../../components/Screen';
 import { ChatIcon, PhoneIcon, PinIcon } from '../../components/icons';
 import { SALON_PHONE } from '../../data/salons';
-import { priceNow } from '../../data/services';
+import { priceNow, withVat } from '../../data/services';
 import { localizeUnits, salonCategory, weekdayLabel } from '../../i18n';
 import { openingStatus } from '../../lib/hours';
 import { mapsLink } from '../../lib/maps';
@@ -416,7 +416,7 @@ export function SalonDetail() {
                   </span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                     <span style={{ font: `700 13px ${font.sans}`, color: color.ink }}>
-                      {money(priceNow(service))}
+                      {money(withVat(priceNow(service)))}
                     </span>
                     {service.discount > 0 ? (
                       <span
@@ -426,7 +426,7 @@ export function SalonDetail() {
                           textDecoration: 'line-through',
                         }}
                       >
-                        {money(service.price)}
+                        {money(withVat(service.price))}
                       </span>
                     ) : null}
                   </span>

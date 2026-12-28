@@ -77,7 +77,17 @@ export interface AppContextValue {
 
   salon: Salon;
   selectedServices: Service[];
-  totals: { subtotal: number; total: number; savings: number; vat: number; grandTotal: number };
+  totals: {
+    subtotal: number;
+    total: number;
+    savings: number;
+    vat: number;
+    grandTotal: number;
+    /** Before discount, VAT included: the first line at checkout. */
+    subtotalInclVat: number;
+    /** The discount as it reaches a VAT-inclusive price. */
+    savingsInclVat: number;
+  };
   staffName: string;
   dateSummary: string;
   slotSummary: string;
@@ -239,6 +249,8 @@ export interface AppContextValue {
   enableReminders: () => Promise<void>;
   /** The salon owner's "Booking alerts" row: registers this device for push (0033). */
   enableBookingAlerts: () => Promise<void>;
+  /** True while a remembered side of the app is being restored (the chooser waits). */
+  modePending: boolean;
   /** Saves or unsaves; asks a signed-out visitor to sign in first. */
   toggleSave: (salonId: string) => Promise<void>;
   /** A conversation with a salon, or with Saloni when `salonId` is null. */

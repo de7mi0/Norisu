@@ -7,7 +7,7 @@
 // back to the screen where you choose. Both buttons now say "Back to start" and
 // go there, in both languages.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -20,6 +20,7 @@ const ok = (route, body) => route.fulfill({ status: 200, contentType: 'applicati
 const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+forgetSideOnEveryPage(browser);
 
 for (const arabic of [false, true]) {
   const L = arabic ? 'AR' : 'EN';
@@ -46,7 +47,10 @@ for (const arabic of [false, true]) {
   // Salon side → More → Back to start.
   await page.getByRole('button', { name: /I own a salon|أملك صالون/i }).first().click();
   await page.waitForTimeout(800);
-  await page.getByRole('button', { name: /^(Back|رجوع)$/ }).first().click();
+  // An owner with a salon now lands on the dashboard; only one still
+  // registering is on Business details, whose back arrow leads there.
+  { const back = page.getByRole('button', { name: /^(Back|رجوع)$/ }).first();
+    if (await back.isVisible().catch(() => false)) await back.click(); }
   await page.waitForTimeout(800);
   await page.getByRole('button', { name: /More|المزيد/i }).last().click();
   await page.waitForTimeout(400);

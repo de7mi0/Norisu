@@ -8,7 +8,7 @@
 // languages. That a saved list is private to its account is assertion 138's
 // business; the stub here agrees to anything.
 import { chromium } from 'playwright';
-import { OFFLINE_ARGS } from './offline.mjs';
+import { OFFLINE_ARGS, forgetSideOnEveryPage } from './offline.mjs';
 
 // The stable path; the versioned one under it changes when the image updates.
 const BROWSER = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
@@ -56,6 +56,7 @@ const results = [];
 const check = (n, v, d = '') => { results.push(v); console.log(`${v ? 'PASS' : 'FAIL'}  ${n}${v || !d ? '' : ` — ${d}`}`); };
 const text = async (page) => (await page.locator('body').innerText()).replace(/\n/g, ' ');
 const browser = await chromium.launch({ executablePath: BROWSER, args: OFFLINE_ARGS });
+forgetSideOnEveryPage(browser);
 
 async function toSalon(page, arabic) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
